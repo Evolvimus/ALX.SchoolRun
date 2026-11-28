@@ -19,7 +19,7 @@ alter table public.codes enable row level security;
 alter table public.settings enable row level security;
 
 create or replace function public.redeem_code(p_code text, p_player uuid)
-returns text language plpgsql security definer set search_path = public as $$
+returns text language plpgsql security definer set search_path = public, extensions as $$
 declare
   v_hash text := encode(digest(upper(p_code), 'sha256'), 'hex');
   v_char text;

@@ -1,6 +1,6 @@
 extends Node
 ## Verbindung zum Server (Supabase) für die einmaligen Karten-Codes.
-## Ohne config/backend.cfg läuft alles im TESTMODUS auf dem Gerät.
+## Server-Adresse aus config/backend.cfg (lokal) oder config/backend_public.cfg. Mit --offline läuft alles im TESTMODUS.
 
 ## Feste Testcodes, die im Testmodus immer denselben Lehrer freischalten. Auf dem Server gibt es sie nicht.
 const TEST_CODES := { "ALX-HAMM-ER2N": "lehrer01", "ALX-MYTH-HAYH": "lehrer01m" }
@@ -8,12 +8,16 @@ const TEST_CODES := { "ALX-HAMM-ER2N": "lehrer01", "ALX-MYTH-HAYH": "lehrer01m" 
 var url := ""
 var key := ""
 var test_mode: bool:
-	get: return url == "" or key == ""
+	get: return url == "" or key == "" or _offline
+
+## Testläufe (--fresh, --offline) sprechen nie mit dem echten Server
+var _offline := "--offline" in OS.get_cmdline_user_args() or "--fresh" in OS.get_cmdline_user_args()
 
 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load("res://config/backend.cfg") == OK:
+	# Lokale backend.cfg (nicht im Repo) geht vor, sonst die öffentliche Adresse des Spiels
+	if cfg.load("res://config/backend.cfg") == OK or cfg.load("res://config/backend_public.cfg") == OK:
 		url = str(cfg.get_value("supabase", "url", "")).trim_suffix("/")
 		key = str(cfg.get_value("supabase", "anon_key", ""))
 

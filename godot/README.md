@@ -49,7 +49,7 @@ Musik, Effekte, Größe der Touch-Knöpfe (klein/mittel/groß), Linkshänder-Lay
 - Eine gemeinsame Rangliste für alle Spieler*innen, nicht nach Stufen getrennt. Drei Ansichten: **Gesamt** (Punkte aus allen Leveln), **Level** (Bestzeit je Level) und **Heute** (Tagesaufgabe).
 - Punkte je Level: Blätter × 10 + Medaillen × 100 + Tempo-Bonus (schneller als 1,5 × Zielzeit). Gezählt wird das beste Ergebnis je Level.
 - **Namen werden zufällig erzeugt** („Flinker Bücherwurm 42“, `scripts/data/names.gd`), es gibt keine freie Eingabe. So landen weder echte Namen noch Beleidigungen in der Liste. Der Server lehnt andere Namen ab. In den Einstellungen kann man einen neuen Namen würfeln.
-- Server: `supabase/migrations/002_leaderboard.sql` im Supabase-SQL-Editor ausführen (nach `001_codes.sql`). Im Testmodus speichert das Spiel die eigenen Werte lokal und zeigt Beispiel-Einträge.
+- Server: läuft im Supabase-Projekt **alx-schoolrun** (Frankfurt), beide Migrationen sind eingespielt. Im Testmodus (`--fresh`/`--offline`) speichert das Spiel die eigenen Werte lokal und zeigt Beispiel-Einträge.
 
 ## Tagesaufgabe
 Jeden Tag dasselbe Level für alle, mit einer Zusatzregel (nur ein Leben, ohne Setzlinge, Turbo, Blätterjagd oder klassisch; `scripts/data/daily.gd`). Die Bestzeit des Tages kommt in die Rangliste „Heute“, die erste geschaffte Tagesaufgabe am Tag bringt 100 Taler. Das Level muss dafür nicht freigeschaltet sein.
@@ -160,7 +160,8 @@ Der Kachelsatz (`levels/tileset.tres`) und die Start-Level wurden mit `godot --p
 Ein Bild als `characters/<id>.png` (z. B. `characters/lehrer02.png`) ersetzt die Pixel-Figur automatisch. Besser: Aussehen als `look` in `scripts/data/chars.gd` eintragen, dann zeichnet das Spiel eine Detailfigur wie bei Herrn Hammer (`_draw_detailed` in `scripts/autoload/art.gd`).
 
 ## Karten-Codes und Server
-- Ohne Server läuft das Spiel im **Testmodus**. Feste Testcodes: `ALX-HAMM-ER2N` (Herr Hammer), `ALX-MYTH-HAYH` (Admin Hammer). Jeder andere gültige Code schaltet einmal pro Gerät einen zufälligen Lehrer frei.
+- Das Spiel nutzt den Server aus `config/backend_public.cfg` (Supabase-Projekt **alx-schoolrun**; der anon-Schlüssel ist absichtlich öffentlich, die Tabellen sind per Row Level Security gesperrt). Eine lokale `config/backend.cfg` hat Vorrang.
+- Mit `--fresh` oder `--offline` (und ohne Server-Datei) läuft das Spiel im **Testmodus**. Feste Testcodes: `ALX-HAMM-ER2N` (Herr Hammer), `ALX-MYTH-HAYH` (Admin Hammer). Jeder andere gültige Code schaltet einmal pro Gerät einen zufälligen Lehrer frei.
 - Echte Codes erzeugen (im Hauptordner): `npm run codes -- 50 lehrer01`
 - Server: Supabase wie im Haupt-README einrichten, dann `config/backend.cfg.example` nach `config/backend.cfg` kopieren und URL + anon key eintragen (die Datei wird nicht committet).
 
@@ -175,7 +176,7 @@ Die Browser-Version für den PC baut und veröffentlicht GitHub automatisch (`.g
 
 **Einmalig einrichten**
 1. GitHub → Repository → *Settings → Pages* → bei *Source* „**GitHub Actions**“ wählen.
-2. Optional, damit echte Karten-Codes funktionieren (sonst läuft die Browser-Version im Testmodus): *Settings → Secrets and variables → Actions* → zwei Secrets anlegen: `SUPABASE_URL` und `SUPABASE_ANON_KEY` (dieselben Werte wie in `config/backend.cfg`).
+2. Nicht mehr nötig: Die Browser-Version nutzt automatisch den Server aus `config/backend_public.cfg`. (Die Secrets `SUPABASE_URL`/`SUPABASE_ANON_KEY` überschreiben ihn nur, falls gesetzt.)
 
 Danach ist das Spiel unter `https://evolvimus.github.io/ALX.SchoolRun/` erreichbar (die genaue Adresse steht nach dem ersten Lauf unter *Settings → Pages*).
 - Der Export läuft ohne Thread-Unterstützung, deshalb braucht GitHub Pages keine besonderen Server-Header.
@@ -240,7 +241,8 @@ Startoptionen (nach `--`), z. B. `godot --path godot -- --level=2 --char=lehrer0
 | `--level=N` | direkt Level N starten (0 = Tutorial) |
 | `--char=ID` | mit dieser Figur spielen, z. B. `lehrer01`, `lehrer01m` |
 | `--unlock-all` | alle Figuren freischalten |
-| `--fresh` | leerer Spielstand, nichts wird gespeichert |
+| `--fresh` | leerer Spielstand, nichts wird gespeichert, kein Server (Testmodus) |
+| `--offline` | Testmodus ohne Server, Spielstand bleibt |
 | `--difficulty=X` | `entspannt`, `normal` oder `abi` |
 | `--touch` | Touch-Steuerung am PC anzeigen (Maus = Finger) |
 | `--screen=NAME` | direkt `intro`, `menu`, `levels`, `album`, `redeem`, `shop`, `lexikon`, `rangliste`, `erfolge` oder `einstellungen` öffnen |
