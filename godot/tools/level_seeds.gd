@@ -6,7 +6,8 @@ extends RefCounted
 
 
 static func all() -> Array:
-	return [_tutorial(), _westfluegel(), _klassenzimmer(), _turnhalle(), _physikraum()]
+	return [_tutorial(), _westfluegel(), _klassenzimmer(), _turnhalle(), _physikraum(),
+		_mensa(), _bibliothek(), _computerraum(), _lehrertrakt()]
 
 
 ## Baut eine Karte: die untersten drei Zeilen sind Boden (außer in den Lücken), dazu Objekte [Zeichen, Spalte, Zeile].
@@ -190,4 +191,71 @@ static func _physikraum() -> Dictionary:
 			+ [["f", 113, 8], ["c", 114, 8], ["f", 116, 8], ["c", 117, 8], ["f", 119, 8], ["c", 121, 8]]
 			+ at("L", [[125, 8], [126, 8]]) + at("c", [[125, 7], [126, 7]])
 			+ [["F", 133, 8]]),
+	}
+
+
+## Kapitel 3–6: je ein Bosslevel. Kurzer Weg mit ein paar Hindernissen, Setzling, dann die Arena
+## (Gitter in Spalte 25 und 49, Boss in Spalte 37) und der Ginkgo dahinter.
+static func _boss_arena(boss: String) -> Array:
+	return [["S", 21, 8], ["A", 25, 8]] + line("c", 27, 28, 8) + [[boss, 37, 8]] + line("c", 46, 47, 8) + [["A", 49, 8], ["F", 53, 8]]
+
+
+static func _mensa() -> Dictionary:
+	return {
+		"id": "mensa", "name": "Mensa", "bg": "bg-mensa", "par": 95.0,
+		"hints": [
+			[2, 3, "KAPITEL 3: MENSA"],
+			[26, 4, "BOSS: DER ESSENSAUTOMAT\nPUDDING SPRINGT EINMAL AUF,\nDIE SOSSE IST HEISS!\nKLAPPE OFFEN: ZUSCHLAGEN!"],
+		],
+		"map": build(57, [[13, 14]],
+			[["P", 2, 8]] + line("c", 5, 7, 8)
+			+ line("=", 8, 10, 5) + line("c", 8, 10, 4) + [["m", 11, 8]]
+			+ at("c", [[13, 6], [14, 6]])
+			+ at("K", [[17, 8], [18, 8]]) + at("c", [[17, 7], [18, 7]])
+			+ _boss_arena("U"), 12),
+	}
+
+
+static func _bibliothek() -> Dictionary:
+	return {
+		"id": "bibliothek", "name": "Bibliothek", "bg": "bg-library", "par": 95.0,
+		"hints": [
+			[2, 3, "KAPITEL 4: BIBLIOTHEK"],
+			[26, 4, "BOSS: DER BÜCHERTURM\nROTE SCHATTEN: GLEICH FÄLLT\nEIN BUCH VON DER DECKE!\nEINGESTÜRZT: ZUSCHLAGEN!"],
+		],
+		"map": build(57, [],
+			[["P", 2, 8]] + line("c", 4, 6, 8)
+			+ at("R", [[9, 8], [10, 8], [10, 7]]) + at("c", [[9, 7], [10, 6]])
+			+ line("R", 13, 15, 8) + at("w", [[14, 7], [18, 8]]) + at("c", [[13, 7], [15, 7]])
+			+ _boss_arena("V"), 12),
+	}
+
+
+static func _computerraum() -> Dictionary:
+	return {
+		"id": "computerraum", "name": "Computerraum", "bg": "bg-computer", "par": 95.0,
+		"hints": [
+			[2, 3, "KAPITEL 5: COMPUTERRAUM"],
+			[26, 4, "BOSS: DER BEAMER\nÜBER DEN LICHTFLECK SPRINGEN,\nKÄFER ERSCHLAGEN.\nGELANDET: ZUSCHLAGEN!"],
+		],
+		"map": build(57, [[10, 13]],
+			[["P", 2, 8]] + line("c", 4, 6, 8)
+			+ line("~", 10, 13, 9) + line("c", 10, 13, 8)
+			+ [["e", 16, 4], ["m", 18, 8]]
+			+ _boss_arena("Z"), 12),
+	}
+
+
+static func _lehrertrakt() -> Dictionary:
+	return {
+		"id": "lehrertrakt", "name": "Lehrertrakt", "bg": "bg-teachers", "par": 95.0,
+		"hints": [
+			[2, 3, "KAPITEL 6: LEHRERTRAKT"],
+			[26, 4, "BOSS: DIE KAFFEEMASCHINE\nBODEN BLINKT ROT: GLEICH\nKOMMT DAMPF – WEG DA!\nDECKEL OFFEN: ZUSCHLAGEN!"],
+		],
+		"map": build(57, [],
+			[["P", 2, 8]] + line("c", 4, 6, 8)
+			+ [["_", 9, 8], ["D", 13, 8]] + line("c", 10, 12, 8)
+			+ [["f", 17, 8]] + at("c", [[16, 8], [19, 8]])
+			+ _boss_arena("G"), 12),
 	}

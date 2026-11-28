@@ -7,6 +7,7 @@ extends RefCounted
 var hold_until := 0.0
 var stuck_x := 0.0
 var stuck_since := 0.0
+var escape_dir := 0.0
 
 
 func controls(g: Game, now: float) -> Dictionary:
@@ -19,7 +20,9 @@ func controls(g: Game, now: float) -> Dictionary:
 
 	# Bosskampf und Arena haben eigene Regeln
 	if g.boss and g.boss.awake and g.boss.alive:
-		return _fight_boss(g, now, c)
+		if g.boss is Enemies.Copier:
+			return _fight_boss(g, now, c)
+		return _fight_big(g, now, c)
 	var arena := g.active_arena()
 	if not arena.is_empty():
 		return _fight_arena(g, now, c, arena)
@@ -180,7 +183,7 @@ func _fight_arena(g: Game, now: float, c: Dictionary, arena: Dictionary) -> Dict
 ## Boss: Abstand halten, Papierwellen überspringen, bei offenem Deckel hinlaufen und zuschlagen
 func _fight_boss(g: Game, now: float, c: Dictionary) -> Dictionary:
 	var p := g.player
-	var b := g.boss
+	var b: Enemies.Copier = g.boss
 	var dx := b.base.x - p.position.x
 	c["right"] = false
 	if b.state == "open" and b.open_left() > 380:
@@ -213,6 +216,196 @@ func _fight_boss(g: Game, now: float, c: Dictionary) -> Dictionary:
 	if now < hold_until:
 		c["jump"] = true
 	return c
+
+
+## Bosse der Kapitel 3–6 (Enemies.Boss mit shots/zones/minions):
+## Abstand halten, rote Bodenstellen verlassen, fallenden Geschossen ausweichen, Bodengeschosse überspringen,
+## Käfer erschlagen und in der offenen Phase hinlaufen und zuschlagen.
+func _fight_big(g: Game, now: float, c: Dictionary) -> Dictionary:
+	var p := g.player
+	var b: Enemies.Boss = g.boss
+	var px := p.position.x
+	var w := b.weak_point()
+	var dx := w.x - px
+	var lo := b.left_edge() + 40
+	var hi := b.right_edge() - 40
+	c["right"] = false
+	var target := px
+	var attack := false
+	var hanging: bool = b is Bosses.Beamer and (b as Bosses.Beamer).hanging()
+	var turn := 0.0
+	if b.is_open() and b.open_left() > 450:
+		if absf(dx) > 82:
+			target = w.x - signf(dx) * 74
+		attack = absf(dx) < 100
+	elif hanging:
+		# unter dem Beamer ist es sicher, solange er oben hängt – seitlich warten (auf der Seite mit Platz)
+		var side := 1.0 if px > w.x else -1.0
+		if w.x + side * 140 < lo or w.x + side * 140 > hi:
+			side = -side
+		target = clampf(w.x + side * 140, lo, hi)
+	else:
+		var side := -1.0 if dx > 0 else 1.0
+		# kündigt der Boss seine offene Phase an, schon mal näher herangehen
+		target = w.x + side * (125.0 if b.opening_soon() else 250.0)
+		if target < lo or target > hi:
+			target = clampf(target, lo, hi)
+	# Käfer in der Nähe: hinwenden und zuschlagen
+	for m in b.minions:
+		if not m.alive:
+			continue
+		var h: Rect2 = m.hitbox()
+		var mdx := h.get_center().x - px
+		if h.has_area() and absf(mdx) < 130 and absf(h.get_center().y - p.position.y) < 80:
+			target = px
+			if signf(mdx) != p.facing:
+				turn = signf(mdx)
+			if absf(mdx) < 85:
+				c["attack"] = int(now / 70) % 2 == 0
+	# Rote Bodenstellen: raus, bzw. nicht hineinlaufen
+	var in_zone := _in_zone(b, px)
+	var jump_zone := false
+	if in_zone:
+		target = _safe_x(b, px, lo, hi)
+		escape_dir = signf(target - px)
+	else:
+		escape_dir = 0.0
+		if absf(target - px) > 12 and _in_zone(b, px + signf(target - px) * 36):
+			# flache Pfützen überspringen, vor allem anderen (Schatten, Dampf) warten
+			if _low_zone_ahead(b, px, signf(target - px)) and p.on_ground():
+				jump_zone = true
+			else:
+				target = px
+	# Fallenden Geschossen ausweichen: Landepunkt auf Fußhöhe vorhersagen
+	var spans: Array = []  # [von, bis] – dort schlägt bald etwas auf (inkl. Abpraller)
+	var fleeing := false
+	for s in b.shots:
+		if s["ground"]:
+			continue
+		var span := _shot_span(b, s, p)
+		if span.is_empty():
+			continue
+		var x0: float = span[1]
+		var x1: float = span[2]
+		if _in_zone(b, (x0 + x1) / 2) and x1 - x0 < 10:
+			continue  # landet in einem roten Schatten – dem weicht die Zonen-Regel schon aus
+		if span[0] < 1.4:
+			spans.append([x0, x1])
+		if in_zone or span[0] > 0.9 or px < x0 - 60 or px > x1 + 60:
+			continue
+		# raus aus dem Bereich: zur näheren Seite, die frei ist (nicht in den geschlossenen Boss)
+		var best := INF
+		var to := px
+		for cand in [x0 - 75, x1 + 75]:
+			var cx: float = clampf(cand, lo, hi)
+			if cx > x0 - 60 and cx < x1 + 60:
+				continue
+			if _in_zone(b, cx) or (not b.is_open() and not hanging and absf(cx - b.base.x) < 150):
+				continue
+			if absf(cx - px) < best:
+				best = absf(cx - px)
+				to = cx
+		if best < INF:
+			target = to
+			fleeing = true
+	# nicht in einen Bereich hineinlaufen, in dem gleich etwas aufschlägt
+	if not fleeing and absf(target - px) > 10:
+		var step := px + signf(target - px) * 30
+		for sp in spans:
+			if step > sp[0] - 65 and step < sp[1] + 65 and not (px > sp[0] - 65 and px < sp[1] + 65):
+				target = px
+	if absf(target - px) > 10:
+		c["right"] = target > px
+		c["left"] = target < px
+	elif turn != 0.0:
+		c["right"] = turn > 0
+		c["left"] = turn < 0
+	elif attack and signf(dx) != p.facing and absf(dx) > 6:
+		c["right"] = dx > 0
+		c["left"] = dx < 0
+	if attack:
+		c["attack"] = int(now / 70) % 2 == 0
+	if jump_zone and now > hold_until + 60:
+		hold_until = now + 420
+	# Bodengeschosse (Tabletts, Lichtfleck) überspringen
+	for s in b.shots:
+		if not s["ground"]:
+			continue
+		var sd: float = s["pos"].x - px
+		if signf(sd) == -signf(s["vel"].x) and absf(sd) < absf(s["vel"].x) * 0.42 + 25 and p.on_ground():
+			hold_until = now + 420
+	c["jump"] = now < hold_until
+	return c
+
+
+## Wo ein Geschoss in Körperhöhe ankommt: [Zeit bis dahin, x von, x bis]. Bei Geschossen, die noch einmal
+## abprallen, umfasst der Bereich den ganzen flachen Abpraller-Bogen. [] = trifft nicht mehr.
+func _shot_span(b: Enemies.Boss, s: Dictionary, p: Player) -> Array:
+	var pos: Vector2 = s["pos"]
+	var vel: Vector2 = s["vel"]
+	var gr: float = s["gravity"]
+	var size: Vector2 = s["size"]
+	var floor_y := b.base.y - size.y / 2
+	var head := p.position.y - 50
+	if pos.y > floor_y:
+		return []
+	# Zeit bis Kopfhöhe (bzw. jetzt, wenn schon darunter) und bis zum Boden
+	var dy_floor := floor_y - pos.y
+	var t_floor := (-vel.y + sqrt(maxf(0.0, vel.y * vel.y + 2 * gr * dy_floor))) / gr
+	var t_head := 0.0
+	if pos.y < head:
+		var dh := head - pos.y
+		var disc := vel.y * vel.y + 2 * gr * dh
+		t_head = (-vel.y + sqrt(maxf(0.0, disc))) / gr if disc >= 0 else t_floor
+	var xa := pos.x + vel.x * t_head
+	var xb := pos.x + vel.x * t_floor
+	if int(s["bounces"]) > 0:
+		var vy_land := absf(vel.y + gr * t_floor) * 0.5
+		var t2 := 2.0 * vy_land / gr
+		xb += vel.x * 0.75 * t2
+	return [t_head, minf(xa, xb) - 9, maxf(xa, xb) + 9]
+
+
+## Liegt in Laufrichtung nur eine flache Gefahr (Pfütze), die man überspringen kann – und dahinter Platz?
+func _low_zone_ahead(b: Enemies.Boss, px: float, dir: float) -> bool:
+	var ahead := px + dir * 36
+	for z in b.zones:
+		var r: Rect2 = z["rect"]
+		if ahead > r.position.x - 24 and ahead < r.end.x + 24:
+			if r.size.y > 30:
+				return false
+			var land := (r.end.x + 60) if dir > 0 else (r.position.x - 60)
+			if _in_zone(b, land):
+				return false
+	return true
+
+
+func _in_zone(b: Enemies.Boss, x: float) -> bool:
+	for z in b.zones:
+		var r: Rect2 = z["rect"]
+		if x > r.position.x - 24 and x < r.end.x + 24:
+			return true
+	return false
+
+
+## Nächste Stelle ohne rote Bodenfläche (nicht im geschlossenen Boss). Die einmal gewählte Fluchtrichtung
+## wird beibehalten, solange es in ihr in der Nähe eine sichere Stelle gibt (sonst pendelt die Figur).
+func _safe_x(b: Enemies.Boss, px: float, lo: float, hi: float) -> float:
+	for d in range(15, 420, 15):
+		var order: Array = [px - d, px + d]
+		if escape_dir > 0:
+			order = [px + d, px - d]
+		if escape_dir != 0.0 and d <= 150:
+			order = [px + escape_dir * d]
+		for x in order:
+			if x < lo or x > hi or _in_zone(b, x):
+				continue
+			if not b.is_open() and not (b is Bosses.Beamer):
+				# nicht durch den (gefährlichen) Boss hindurch
+				if absf(x - b.base.x) < 75 or signf(x - b.base.x) != signf(px - b.base.x):
+					continue
+			return x
+	return px
 
 
 ## Sucht einen Rollwagen/Aufzug, dessen Strecke direkt vor der Figur beginnt.

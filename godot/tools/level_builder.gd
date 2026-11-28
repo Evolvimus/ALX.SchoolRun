@@ -24,6 +24,8 @@ const TILES := [
 	["N", "magnet"], ["f", "burner"],
 	["P", "char-schueler"], ["T", "target"],
 	["A", "gate"], ["Y", "spawner"], ["X", "copier"],
+	# neue Kacheln immer hinten anhängen, damit die Nummern der alten gleich bleiben
+	["U", "automat"], ["V", "tower"], ["Z", "beamer"], ["G", "coffee"],
 ]
 ## Diese Kacheln sitzen im Spiel am oberen Rand der Zelle, alle anderen stehen unten.
 const TOP_ALIGNED := "=~-Y"
