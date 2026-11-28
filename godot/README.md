@@ -23,9 +23,57 @@ Ohne Editor aus dem Terminal: `godot --path godot`
 | ↑ / ↓ an der Sprossenwand | Steuerkreuz | Klettern. Mit Richtung + Sprung seitlich abspringen |
 | X oder J | X / B | Lineal-Hieb bzw. Hammer |
 | M | | Ton an/aus |
-| Esc | Start | Zurück |
+| Esc | Start | Pause (im Spiel), sonst zurück |
 
-Auf Handy und Tablet erscheinen Touch-Buttons (am PC zum Testen mit `--touch`).
+**Handy und Tablet** (am PC zum Testen mit `--touch`, die Maus ist dann der Finger):
+- **Linke Bildschirmhälfte: Stick.** Wo der Daumen aufsetzt, erscheint er; zieht man weiter, wandert er mit. Links/rechts laufen, nach oben an der Sprossenwand klettern (springt nicht), nach unten ducken.
+- **Rechts: zwei große Knöpfe.** Springen (außen, groß) und Hieb (mit dem Waffen-Symbol der Figur). Man muss sie nicht genau treffen: jede Berührung rechts zählt für den näheren Knopf, und man kann mit dem Daumen von einem zum anderen rollen.
+- Oben rechts ist der **Pause-Knopf**. Geht die App in den Hintergrund (Anruf, Home-Taste), pausiert das Spiel von selbst.
+- Bei einem Treffer vibriert das Handy kurz. Kerben/Notches werden berücksichtigt; auf Breitbild-Handys nutzt das Spiel die ganze Breite.
+
+## Aufbau und Design
+- **Intro** beim Start: „an evolvimus production“ und „by Nikola Kostic“ (`scripts/screens/intro.gd`, Tippen überspringt).
+- **Hauptmenü:** großer „Spielen“-Button, der direkt mit dem nächsten offenen Level weitermacht, darunter Kacheln für Schulplan, Täglich, Rangliste, Erfolge, Figuren, Lexikon, Code und Shop; oben rechts Einstellungen und Ton; rechts die gewählte Figur.
+- **Schulplan:** ein Kapitel pro Seite (wischen, Pfeile oder ← →), Stationen als Weg, unten Infos und „Spielen“. Schwierigkeit oben rechts als Umschalter.
+- **Figuren / Shop / Lexikon:** links groß die angetippte Figur bzw. der Gegner, rechts das Raster.
+- **Im Spiel:** schlanke Anzeigen oben (Leben, Blätter, Hefte, Zeit, Pause), Levelname kurz eingeblendet, Pausenmenü (Weiter, Neu starten, Schulplan, **Hauptmenü**, Ton, Einstellungen).
+- Alle Farben, Buttons, Panels, Chips und Karten stehen zentral in `scripts/ui/ui.gd`. Die Menüs sind für 960×540 gebaut und werden auf breiteren Bildschirmen mittig gesetzt.
+
+## Musik
+Jedes Kapitel, das Menü und die Bosse haben ein eigenes Chiptune-Stück (`scripts/autoload/music.gd`). Die Stücke werden per Code komponiert (Tempo, Tonart, Akkordfolge, Stil) und beim Start nach und nach erzeugt, ohne Ruckeln und ohne Audiodateien. Lautstärke von Musik und Effekten getrennt in den Einstellungen.
+
+## Einstellungen
+Musik, Effekte, Größe der Touch-Knöpfe (klein/mittel/groß), Linkshänder-Layout (Stick rechts, Knöpfe links), Vibration, Geist der Bestzeit, Intro an/aus und der Name in der Rangliste (`scripts/ui/settings_panel.gd`). Erreichbar im Hauptmenü (Zahnrad) und im Pausenmenü.
+
+## Rangliste (für alle)
+- Eine gemeinsame Rangliste für alle Spieler*innen, nicht nach Stufen getrennt. Drei Ansichten: **Gesamt** (Punkte aus allen Leveln), **Level** (Bestzeit je Level) und **Heute** (Tagesaufgabe).
+- Punkte je Level: Blätter × 10 + Medaillen × 100 + Tempo-Bonus (schneller als 1,5 × Zielzeit). Gezählt wird das beste Ergebnis je Level.
+- **Namen werden zufällig erzeugt** („Flinker Bücherwurm 42“, `scripts/data/names.gd`), es gibt keine freie Eingabe. So landen weder echte Namen noch Beleidigungen in der Liste. Der Server lehnt andere Namen ab. In den Einstellungen kann man einen neuen Namen würfeln.
+- Server: `supabase/migrations/002_leaderboard.sql` im Supabase-SQL-Editor ausführen (nach `001_codes.sql`). Im Testmodus speichert das Spiel die eigenen Werte lokal und zeigt Beispiel-Einträge.
+
+## Tagesaufgabe
+Jeden Tag dasselbe Level für alle, mit einer Zusatzregel (nur ein Leben, ohne Setzlinge, Turbo, Blätterjagd oder klassisch; `scripts/data/daily.gd`). Die Bestzeit des Tages kommt in die Rangliste „Heute“, die erste geschaffte Tagesaufgabe am Tag bringt 100 Taler. Das Level muss dafür nicht freigeschaltet sein.
+
+## Geist der Bestzeit
+Nach einer neuen Bestzeit läuft beim nächsten Versuch eine durchsichtige Figur den besten Lauf nach (`scripts/game/ghost.gd`). Wer schneller ist, schlägt den Geist (Erfolg „Geisterjäger*in“). In den Einstellungen abschaltbar.
+
+## Erfolge und Sammel-Belohnungen
+- 20 Erfolge (`scripts/data/achievements.gd`), z. B. „Kein Kratzer“ (Boss ohne Treffer), „Forscher*in“ (alle Gegner entdeckt), „Stammgast“ (7 Tagesaufgaben). Neue Erfolge werden eingeblendet; Übersicht im Menü unter „Erfolge“.
+- **Sammel-Belohnungen** (`scripts/data/rewards.gd`): 5 Lehrer → 250 Taler, 10 Lehrer → Bonuslevel „Lehrerzimmer“, 20 Lehrer → goldener Rahmen für alle Karten.
+
+## Fach-Fähigkeiten
+Neben Doppelsprung, Sprinter, Supersprung, Gleiten und Kisten zerschlagen gibt es jetzt:
+- **Schallwelle** (z. B. Musik): Der Hieb schickt eine Welle weit nach vorne, die Gegner trifft.
+- **Zirkel-Bumerang** (z. B. Mathe): Der Hieb wirft einen Zirkel, der hin- und zurückfliegt.
+- **Heft-Kompass** (z. B. Erdkunde): Ein Pfeil oben zeigt zum nächsten noch nicht gefundenen Geheimheft und wie viele Kacheln es entfernt ist.
+
+Vorschläge je Fach stehen in `Chars.SUBJECT_ABILITY`. Wenn die echten Lehrer eingetragen werden, einfach `"ability"` passend setzen.
+
+## Lehrer-Zitate
+Die Sprechblasen-Sprüche stehen in **`data/zitate.txt`**, eine Zeile pro Spruch: `lehrer05: Das kommt in der Klausur dran!` (Zeilenumbruch mit `\n`). Die Datei kann das Abikomitee ohne Programmierkenntnisse bearbeiten.
+
+## Event-Hüte
+Zeitlich begrenzte Accessoires in **`data/events.cfg`**: Name, Start- und Enddatum und welche Hüte es gibt (Partyhut, Krone, Zylinder, Abi-Hut). Wer während eines Events ein Level schafft, bekommt den Hut und behält ihn. Getragen wird er im Figuren-Bildschirm (gilt für alle Figuren). Eingetragen sind „Start der Kartenaktion“ (bis 31.12.2026), Mottowoche und Abiball 2027 – die Daten bitte anpassen.
 
 ## Inhalt
 - **Tutorial „Erster Schultag“**
@@ -36,6 +84,7 @@ Auf Handy und Tablet erscheinen Touch-Buttons (am PC zum Testen mit `--touch`).
   - 1-4 Nachsitzen (Herausforderung, braucht 6 Medaillen aus Kapitel 1)
   - 1-5 **Boss: Der Kopierer**
 - **Kapitel 2 · Sport & Naturwissenschaften:** Turnhalle, Physikraum (noch die kurzen Level, werden später ausgebaut)
+- **Kapitel 3–6** mit je einem Bosslevel (weitere Level folgen): 3 Mensa – **Der Essensautomat**, 4 Bibliothek – **Der Bücherturm**, 5 Computerraum – **Der Beamer**, 6 Lehrertrakt – **Die Kaffeemaschine**. Jedes Kapitel hat einen eigenen Hintergrund.
 - **Schulplan** statt Levelauswahl: Kapitel als Wege, Medaillen und Hefte pro Station
 - **9 Gegner** inkl. Boss, mit Gegner-Lexikon (`scripts/game/enemies.gd`, Texte in `scripts/data/bestiary.gd`)
 - **Ginkgo-Thema**: goldene Blätter sammeln, Setzlinge als Checkpoints, grüne Blätter als Leben, Ginkgo wird am Ziel golden
@@ -54,6 +103,7 @@ Auf Handy und Tablet erscheinen Touch-Buttons (am PC zum Testen mit `--touch`).
 - Tutorial und 1-1 sind immer offen. Jedes weitere Pflichtlevel braucht das vorige.
 - Kapitel 2 öffnet sich nach dem Boss von Kapitel 1.
 - **Herausforderungen** (z. B. 1-4 Nachsitzen) sind optional und brauchen Medaillen aus ihrem Kapitel. „Weiter“ überspringt sie.
+- **Bonuslevel** (B-1 Lehrerzimmer) öffnen sich mit der Sammel-Belohnung ab 10 Lehrern.
 
 ## Kampfarenen und Boss
 - Zwei **Arena-Gitter** (`A`) auf gleicher Höhe bilden eine Arena. Wer hineinläuft, wird eingesperrt.
@@ -61,6 +111,12 @@ Auf Handy und Tablet erscheinen Touch-Buttons (am PC zum Testen mit `--touch`).
 - Steht der **Boss** (`X`) in einer Arena, startet der Bosskampf mit Lebensleiste oben. Die Gitter öffnen sich, wenn er besiegt ist.
 - **Der Kopierer:** wirft Papierblätter, schickt Papierwellen über den Boden (überspringen!) und überhitzt dann. Nur wenn der Deckel offen ist und es grell leuchtet, nimmt er Schaden: Lineal 1, Hammer 2, Draufspringen 2. Ab halber Energie ist er schneller und greift doppelt an.
 - Nach einem Fehlversuch wird die Arena zurückgesetzt (Gegner weg, Boss wieder voll).
+- **Neue Bosse** (Kachelzeichen in Klammern, Code in `scripts/game/bosses.gd`, Grundlage `Enemies.Boss`). Alle kündigen Angriffe an (Augen/Display blinken rot), sind nur in ihrer offenen Phase verwundbar und werden ab halber Energie schneller:
+  - **Der Essensautomat** (`U`, Kapitel 3): wirft Puddings, die einmal aufhüpfen und eine heiße Soßenpfütze hinterlassen, und lässt Tabletts über den Boden schlittern. Klemmt er („Bitte warten …“), geht die Ausgabeklappe auf.
+  - **Der Bücherturm** (`V`, Kapitel 4): wirft Bücher und stampft – dann fallen Bücher von der Decke, rote Schatten zeigen vorher, wo. Wackelt er und stürzt ein, ist er verwundbar.
+  - **Der Beamer** (`Z`, Kapitel 5): hängt an der Decke und schwebt über dir, fegt mit einem Lichtfleck über den Boden (drüberspringen) und lässt Pixelkäfer fallen. Überhitzt er, landet er zum Abkühlen.
+  - **Die Kaffeemaschine** (`G`, Kapitel 6): spuckt Kaffeetropfen, Dampfsäulen schießen aus blinkenden Bodenstellen (eine immer unter dir). Ist das Wasser leer, geht der Deckel auf.
+- Rote, blinkende Bodenstellen bedeuten bei allen Bossen: Gleich kommt dort etwas – weg da!
 
 ## Fähigkeiten-Wege (Sammelkarten lohnen sich)
 - **Kartonwände** (`B`): nur Herr Hammer zertrümmert sie. Dahinter liegen Geheimhefte.
@@ -112,7 +168,41 @@ Ein Bild als `characters/<id>.png` (z. B. `characters/lehrer02.png`) ersetzt die
 Vorlagen für **Android, iOS, Web, Windows, macOS** stehen in `export_presets.cfg`. Vorher in Godot unter *Editor → Export-Vorlagen verwalten* die Vorlagen für 4.3 herunterladen.
 - **Android (Play Store)**: Android SDK + Java einrichten (*Editor → Editoreinstellungen → Export → Android*), Release-Keystore eintragen, als `.aab` exportieren.
 - **iOS (App Store)**: auf einem Mac mit Xcode, Apple-Team-ID im iOS-Preset eintragen.
-- **Web**: ergibt `build/web/index.html` für den PC-Browser.
+- **Web**: ergibt `build/web/index.html` für den PC-Browser (automatisch über GitHub Pages, siehe „Browser-Version“).
+
+## Browser-Version
+Die Browser-Version für den PC baut und veröffentlicht GitHub automatisch (`.github/workflows/web.yml`), sobald etwas auf `main` landet. Von Hand starten: GitHub → *Actions* → „Browser-Version“ → *Run workflow*.
+
+**Einmalig einrichten**
+1. GitHub → Repository → *Settings → Pages* → bei *Source* „**GitHub Actions**“ wählen.
+2. Optional, damit echte Karten-Codes funktionieren (sonst läuft die Browser-Version im Testmodus): *Settings → Secrets and variables → Actions* → zwei Secrets anlegen: `SUPABASE_URL` und `SUPABASE_ANON_KEY` (dieselben Werte wie in `config/backend.cfg`).
+
+Danach ist das Spiel unter `https://evolvimus.github.io/ALX.SchoolRun/` erreichbar (die genaue Adresse steht nach dem ersten Lauf unter *Settings → Pages*).
+- Der Export läuft ohne Thread-Unterstützung, deshalb braucht GitHub Pages keine besonderen Server-Header.
+- Wer `…/index.html?code=ALX-XXXX-XXXX` öffnet, landet direkt bei „Code einlösen“ mit eingetragenem Code.
+- Lokal bauen: in Godot Export „Web“ → `build/web/`, dann z. B. `python3 -m http.server --directory build/web` und `http://localhost:8000` öffnen (eine Datei per Doppelklick geht nicht).
+
+## QR-Codes und Druckvorlage
+Jede Karte bekommt auf die Rückseite einen **QR-Code** und darunter den Code zum Abtippen.
+
+**So funktioniert der QR-Code**
+1. Handykamera auf die Karte → es öffnet sich die Seite `code.html?c=ALX-…` (liegt mit der Browser-Version auf GitHub Pages, Vorlage: `web/code.html`).
+2. Dort „**Code kopieren**“ (oder „App öffnen“ / „Im Browser spielen“, beides kopiert ebenfalls).
+3. Im Spiel auf „Code einlösen“: Ein gültiger Code aus der Zwischenablage wird **automatisch eingetragen** (auch, wenn man aus einer anderen App zurückkommt). Zusätzlich gibt es den Knopf „Einfügen“. Dann „Einlösen“ tippen.
+- In der Browser-Version führt „Im Browser spielen“ direkt mit dem Code in „Code einlösen“.
+- iOS: Die App ist unter `alxschoolrun://` registriert, „App öffnen“ startet sie. Den Code aus diesem Link liest Godot 4.3 nicht selbst aus – deshalb der Weg über die Zwischenablage, der auf allen Geräten klappt.
+- Die Seite setzt keine Cookies und zählt nichts mit.
+
+**Druckvorlage erzeugen** (im Hauptordner)
+```bash
+npm install                      # einmalig
+npm run codes -- 50              # 50 Codes pro Lehrer -> codes-output/codes.csv + insert.sql (für Supabase)
+npm run cards                    # -> codes-output/karten-rueckseiten.html und .pdf
+```
+- 9 Karten im Sammelkartenformat **63 × 88 mm** pro A4-Seite, mit Schnittmarken. Beim Drucken **100 % / Originalgröße** wählen.
+- Andere Adresse für die Landingpage (z. B. eigene Domain): `npm run cards -- --base=https://meine-seite.de/spiel/` oder Umgebungsvariable `CARDS_BASE_URL`.
+- Andere CSV-Datei: `--csv=pfad.csv`, anderes Ziel: `--out=codes-output/name` (ohne Endung).
+- Lehrernamen kommen aus `scripts/data/chars.gd`. **`codes-output/` niemals committen oder teilen** – wer die Datei hat, kann alle Lehrer freischalten.
 
 ## iOS und TestFlight (iPhone + iPad)
 Das geht nur auf einem **Mac mit Xcode**. Die Exportvorlage „iOS“ ist für iPhone und iPad eingestellt (ab iOS 14), das App-Icon liegt in `icons/ios_1024.png`.
@@ -152,8 +242,13 @@ Startoptionen (nach `--`), z. B. `godot --path godot -- --level=2 --char=lehrer0
 | `--unlock-all` | alle Figuren freischalten |
 | `--fresh` | leerer Spielstand, nichts wird gespeichert |
 | `--difficulty=X` | `entspannt`, `normal` oder `abi` |
-| `--touch` | Touch-Buttons am PC anzeigen |
-| `--screen=NAME` | direkt `menu`, `levels`, `album`, `redeem`, `shop` oder `lexikon` öffnen |
+| `--touch` | Touch-Steuerung am PC anzeigen (Maus = Finger) |
+| `--screen=NAME` | direkt `intro`, `menu`, `levels`, `album`, `redeem`, `shop`, `lexikon`, `rangliste`, `erfolge` oder `einstellungen` öffnen |
+| `--no-intro` | ohne Intro ins Menü |
+| `--daily` | mit `--level=N`: als Tagesaufgabe spielen (heutige Zusatzregel) |
+| `--music-timing` | meldet, wann jedes Musikstück fertig erzeugt ist |
+| `--pause-test` | im Spiel nach 1 s das Pausenmenü öffnen |
+| `--touch-probe` | mit `--level=1 --touch`: simulierter Finger testet Stick und Sprung, gibt `TOUCH_RESULT …` aus |
 | `--bot --quit` | ein Testbot spielt das Level und gibt `BOT_RESULT …` aus |
 
 `./tests/run_bots.sh` lässt den Bot alle Level mit drei Figuren spielen und meldet, ob alles lösbar ist.

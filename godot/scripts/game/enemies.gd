@@ -651,36 +651,326 @@ class Target extends Enemy:
 		tw.tween_callback(img.queue_free)
 
 
+# ====================================================================== Bosse: gemeinsame Grundlage
+
+## Alle Bosse schlafen, bis sich die Gitter der Arena schließen (wake). Dann wechseln sie zwischen
+## angekündigten Angriffen und einer verwundbaren Phase („open“). Ab halber Energie (phase2) werden sie
+## schneller. Treffer zählen nur, solange der Boss offen ist; danach 300 ms Schutzzeit.
+## Nach einem Fehlversuch setzt die Arena den Boss mit reset() zurück.
+##
+## Für die neuen Bosse gibt es hier zwei Bausteine:
+##   shoot(): Geschosse (Bogenwurf mit Schwerkraft, optional Abprallen) oder Bodengeschosse (rutschen über den Boden)
+##   zone():  Bodengefahren mit Vorwarnung – erst blinkt der Boden rot, dann wird die Fläche gefährlich
+class Boss extends Enemy:
+	var max_hp := 10
+	var title := "BOSS"
+	## Grafik-Schlüssel; dazu gibt es „-hot“ (holt aus) und „-open“ (verwundbar)
+	var tex := ""
+	var img: Sprite2D
+	var base: Vector2
+	## Rechteck der Arena (setzt game.gd beim Aufbau)
+	var arena := Rect2()
+	var state := "sleep"
+	var until := 0.0
+	var step := 0
+	var awake := false
+	var hit_until := 0.0
+	var open_ms := 2200.0
+	var phase2_text := ""
+	## Geschosse: { pos, vel, img, size, gravity, bounces, spin, ground, pierce, returns, on_land }
+	var shots: Array[Dictionary] = []
+	## Bodengefahren: { rect, warn_until, end, warn (ColorRect), img (Sprite2D oder null), then, fired }
+	var zones: Array[Dictionary] = []
+	## Helfer, die der Boss in die Welt setzt (z. B. Pixelkäfer)
+	var minions: Array = []
+
+	func _init(g: Game, ground_pos: Vector2) -> void:
+		super(g)
+		hp = max_hp
+		reward = 40
+		hittable = false
+		base = ground_pos
+
+	func phase2() -> bool:
+		return hp <= max_hp / 2
+
+	## Zeitfaktor: in Phase 2 kommt alles schneller
+	func speed() -> float:
+		return 0.7 if phase2() else 1.0
+
+	func is_open() -> bool:
+		return state == "open"
+
+	## Zustand, der die offene Phase ankündigt (z. B. „jam“); gleich wird der Boss verwundbar
+	var open_cue := ""
+
+	func opening_soon() -> bool:
+		return open_cue != "" and state == open_cue
+
+	## Wie lange der Boss noch verwundbar ist (ms); 0 wenn zu
+	func open_left() -> float:
+		return maxf(0.0, until - game.now) if state == "open" else 0.0
+
+	## Wohin man laufen muss, um zu treffen
+	func weak_point() -> Vector2:
+		return hitbox().get_center()
+
+	func left_edge() -> float:
+		return arena.position.x if arena.has_area() else base.x - 520
+
+	func right_edge() -> float:
+		return arena.end.x if arena.has_area() else base.x + 520
+
+	func wake(now: float) -> void:
+		if awake:
+			return
+		awake = true
+		state = "idle"
+		until = now + 1200
+
+	func reset() -> void:
+		awake = false
+		state = "sleep"
+		hp = max_hp
+		step = 0
+		clear_attacks()
+		_set_open(false)
+		img.rotation = 0
+		img.position = base
+		on_reset()
+
+	func on_reset() -> void:
+		pass
+
+	## Alle Geschosse, Gefahren und Helfer entfernen
+	func clear_attacks() -> void:
+		for s in shots:
+			(s["img"] as Node).queue_free()
+		shots.clear()
+		for z in zones:
+			_free_zone(z)
+		zones.clear()
+		for m in minions:
+			if m.alive:
+				m.remove()
+		minions.clear()
+		on_clear()
+
+	func on_clear() -> void:
+		pass
+
+	func _set_open(open: bool) -> void:
+		hittable = open
+		stompable = open
+		harmful = not open
+		look("-open" if open else "")
+
+	func look(suffix: String) -> void:
+		if tex != "":
+			img.texture = Art.tex(tex + suffix)
+
+	func tick(now: float, dt: float) -> void:
+		_tick_shots(dt)
+		_tick_zones(now)
+		minions = minions.filter(func(m): return m.alive)
+		if not awake or not alive:
+			return
+		think(now, dt)
+
+	## Ablauf des Bosses (in den Unterklassen)
+	func think(_now: float, _dt: float) -> void:
+		pass
+
+	# ------------------------------------------------------------ Geschosse
+
+	func shoot(key: String, from: Vector2, vel: Vector2, opts := {}) -> Dictionary:
+		var s := Enemies.make_sprite(game, key, from, 3.0, 9)
+		var d := { "pos": from, "vel": vel, "img": s, "size": opts.get("size", s.texture.get_size() * 2.4),
+			"gravity": opts.get("gravity", 900.0), "bounces": opts.get("bounces", 0), "spin": opts.get("spin", 0.0),
+			"ground": opts.get("ground", false), "pierce": opts.get("pierce", false), "returns": opts.get("returns", 0),
+			"on_land": opts.get("on_land", Callable()) }
+		if d["ground"]:
+			s.flip_h = vel.x < 0
+		shots.append(d)
+		return d
+
+	func _tick_shots(dt: float) -> void:
+		if shots.is_empty():
+			return
+		var pr := game.player.rect()
+		for s in shots:
+			var pos: Vector2 = s["pos"]
+			var vel: Vector2 = s["vel"]
+			var size: Vector2 = s["size"]
+			if s["ground"]:
+				pos.x += vel.x * dt
+			else:
+				vel.y += s["gravity"] * dt
+				pos += vel * dt
+				if vel.y > 0 and pos.y + size.y / 2 >= base.y:
+					pos.y = base.y - size.y / 2
+					if s["bounces"] > 0:
+						s["bounces"] -= 1
+						vel = Vector2(vel.x * 0.75, -absf(vel.y) * 0.5)
+						game.fx.dust(pos + Vector2(0, size.y / 2), 2)
+					else:
+						s["dead"] = true
+						game.fx.burst(pos, Color.WHITE, 3)
+						var cb: Callable = s["on_land"]
+						if cb.is_valid():
+							cb.call(pos)
+			if pos.x < left_edge() - 30 or pos.x > right_edge() + 30:
+				if s["returns"] > 0:
+					s["returns"] -= 1
+					vel.x = -vel.x
+					pos.x = clampf(pos.x, left_edge() - 30, right_edge() + 30)
+					(s["img"] as Sprite2D).flip_h = vel.x < 0
+				else:
+					s["dead"] = true
+			s["pos"] = pos
+			s["vel"] = vel
+			var img_: Sprite2D = s["img"]
+			img_.position = pos
+			img_.rotation += s["spin"] * dt
+			if not s.get("dead", false) and Rect2(pos - size / 2, size).intersects(pr):
+				game.damage_player(pos.x - signf(vel.x) * 30 if s["ground"] else pos.x)
+				if not s["pierce"]:
+					s["dead"] = true
+		for s in shots.filter(func(i): return i.get("dead", false)):
+			(s["img"] as Node).queue_free()
+			shots.erase(s)
+		on_shots_moved()
+
+	func on_shots_moved() -> void:
+		pass
+
+	## Bogenwurf zur Figur hin: Geschwindigkeit so, dass das Geschoss etwa nach `air` Sekunden bei ihr landet
+	func lob(key: String, from: Vector2, vy: float, air: float, spread: float, opts := {}) -> Dictionary:
+		var dx := clampf(game.player.position.x - from.x, -480, 480) + randf_range(-spread, spread)
+		return shoot(key, from, Vector2(dx / air, vy), opts)
+
+	# ------------------------------------------------------------ Bodengefahren
+
+	## Erst blinkt der Boden warn_ms lang rot, dann ist die Fläche active_ms lang gefährlich.
+	## key = Grafik der Gefahr (gestreckt auf rect); ohne key schadet die Fläche selbst nicht
+	## (dann ist sie nur der „Schatten“ für etwas, das `then` erzeugt, z. B. ein fallendes Buch).
+	func zone(rect: Rect2, warn_ms: float, active_ms: float, key := "", then := Callable()) -> Dictionary:
+		var warn := ColorRect.new()
+		warn.color = Color(1.0, 0.25, 0.2, 0.5)
+		warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		warn.z_index = 6
+		game.add_child(warn)
+		warn.position = Vector2(rect.position.x, base.y - 8)
+		warn.size = Vector2(rect.size.x, 8)
+		warn.visible = warn_ms > 0
+		var img_: Sprite2D = null
+		if key != "":
+			img_ = Sprite2D.new()
+			img_.texture = Art.tex(key)
+			img_.centered = false
+			img_.position = rect.position
+			img_.scale = rect.size / img_.texture.get_size()
+			img_.z_index = 9
+			img_.visible = false
+			game.add_child(img_)
+		var z := { "rect": rect, "warn_until": game.now + warn_ms, "end": game.now + warn_ms + active_ms,
+			"warn": warn, "img": img_, "then": then, "fired": false }
+		zones.append(z)
+		return z
+
+	func _tick_zones(now: float) -> void:
+		if zones.is_empty():
+			return
+		var pr := game.player.rect()
+		for z in zones:
+			var warn: ColorRect = z["warn"]
+			if now < z["warn_until"]:
+				warn.visible = int(now / 110) % 2 == 0
+			else:
+				warn.visible = z["img"] == null  # Schatten bleibt stehen, bis das Ding unten ist
+				if not z["fired"]:
+					z["fired"] = true
+					if z["img"]:
+						(z["img"] as Sprite2D).visible = true
+					var cb: Callable = z["then"]
+					if cb.is_valid():
+						cb.call(z)
+				if z["img"] and now < z["end"] and (z["rect"] as Rect2).intersects(pr):
+					game.damage_player((z["rect"] as Rect2).get_center().x)
+			if now >= z["end"]:
+				z["dead"] = true
+		for z in zones.filter(func(i): return i.get("dead", false)):
+			_free_zone(z)
+			zones.erase(z)
+
+	func _free_zone(z: Dictionary) -> void:
+		(z["warn"] as Node).queue_free()
+		if z["img"]:
+			(z["img"] as Node).queue_free()
+
+	# ------------------------------------------------------------ Treffer
+
+	func hit(dir: int, damage := 1) -> void:
+		if not alive or state != "open" or game.now < hit_until:
+			return
+		hit_until = game.now + 300  # kurze Schutzzeit: pro Öffnung nur ein paar Treffer
+		hp -= damage
+		game.fx.burst(weak_point(), Color("#fff0a0"), 12)
+		flash(img)
+		Sfx.play("hit")
+		if hp <= 0:
+			die(dir)
+		elif hp <= max_hp / 2 and hp + damage > max_hp / 2:
+			game.fx.text(weak_point() - Vector2(0, 90), phase2_text, Color("#ff8a8a"))
+			_set_open(false)
+			state = "idle"
+			until = game.now + 500
+			on_close()
+
+	## Wird aufgerufen, wenn der Boss mitten in der offenen Phase zuklappt (Wechsel in Phase 2)
+	func on_close() -> void:
+		pass
+
+	func stomp() -> void:
+		hit(0, 2)
+
+	func on_die(_dir: int) -> void:
+		hittable = false
+		harmful = false
+		clear_attacks()
+		var c := weak_point()
+		for i in 6:
+			game.fx.burst(c + Vector2(randf_range(-50, 50), randf_range(-60, 30)), Color.WHITE, 10)
+		game.fx.leaves(c, 20)
+		game.shake(500, 0.015)
+		Sfx.play("win")
+		var tw := img.create_tween()
+		for i in 6:
+			tw.tween_property(img, "modulate:a", 0.2, 0.08)
+			tw.tween_property(img, "modulate:a", 1.0, 0.08)
+		tw.tween_property(img, "scale", Vector2(3.6, 0.3), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw.tween_callback(img.queue_free)
+
+
 # ====================================================================== Boss: Der Kopierer
 
 ## Kündigt jeden Angriff an (Display blinkt rot). Ablauf in Runden:
 ##   Blätter werfen → Papierwelle über den Boden → überhitzen → Deckel auf (verwundbar!) → von vorn.
 ## Ab halber Energie: schneller, mehr Blätter, doppelte Welle.
 ## Schaden nur bei offenem Deckel: Lineal 1, Hammer 2, Draufspringen 2.
-class Copier extends Enemy:
+class Copier extends Boss:
 	const MAX_HP := 10
-	var img: Sprite2D
-	var base: Vector2
-	var state := "sleep"
-	var until := 0.0
-	var step := 0
-	var shots := 0
+	var shots_left := 0
 	var sheets: Array[Dictionary] = []
 	var waves: Array[Dictionary] = []
-	var awake := false
-	var hit_until := 0.0
 
 	func _init(g: Game, ground_pos: Vector2) -> void:
-		super(g)
+		super(g, ground_pos)
 		kind = "copier"
+		title = "DER KOPIERER"
+		max_hp = MAX_HP
 		hp = MAX_HP
-		reward = 40
-		hittable = false
-		base = ground_pos
 		img = Enemies.make_standing(g, "copier", ground_pos, Enemies.S, 7)
-
-	func phase2() -> bool:
-		return hp <= MAX_HP / 2
 
 	func hitbox() -> Rect2:
 		return Rect2(base.x - 54, base.y - 84, 108, 84)
@@ -718,20 +1008,20 @@ class Copier extends Enemy:
 		_tick_projectiles(dt)
 		if not awake or not alive:
 			return
-		var speed := 0.7 if phase2() else 1.0
+		var sp := 0.7 if phase2() else 1.0
 		match state:
 			"idle":
 				if now > until:
 					state = ["aim_sheets", "aim_wave", "overheat"][step % 3]
 					step += 1
-					until = now + 650 * speed
+					until = now + 650 * sp
 			"aim_sheets", "aim_wave":
 				img.texture = Art.tex("copier-hot" if int(now / 90) % 2 else "copier")
 				if now > until:
 					img.texture = Art.tex("copier")
 					if state == "aim_sheets":
 						state = "sheets"
-						shots = 5 if phase2() else 3
+						shots_left = 5 if phase2() else 3
 						until = now
 					else:
 						_spawn_wave()
@@ -740,20 +1030,20 @@ class Copier extends Enemy:
 							until = now + 700
 						else:
 							state = "idle"
-							until = now + 1100 * speed
+							until = now + 1100 * sp
 			"sheets":
 				if now > until:
 					_throw_sheet()
-					shots -= 1
-					until = now + 260 * speed
-					if shots <= 0:
+					shots_left -= 1
+					until = now + 260 * sp
+					if shots_left <= 0:
 						state = "idle"
-						until = now + 900 * speed
+						until = now + 900 * sp
 			"wave2":
 				if now > until:
 					_spawn_wave()
 					state = "idle"
-					until = now + 1100 * speed
+					until = now + 1100 * sp
 			"overheat":
 				img.position.x = base.x + sin(now / 15.0) * 2.5
 				img.texture = Art.tex("copier-hot")

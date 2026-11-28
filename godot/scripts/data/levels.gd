@@ -12,7 +12,8 @@ extends RefCounted
 ## Gegner:   m Staubmaus   e Papierflieger-Schwarm   w Wurmloch (benachbarte Löcher = ein Bücherwurm)
 ##           o Basketball  < > Laubbläser (bläst nach links/rechts)   N Magnet   f Bunsenbrenner
 ## Arena:    A Arena-Gitter (zwei auf gleicher Höhe bilden eine Arena)   Y Spawner (Staubmäuse in 3 Wellen)
-##           X Boss „Der Kopierer“ (steht in einer Arena)
+## Bosse:    X „Der Kopierer“   U „Der Essensautomat“   V „Der Bücherturm“   Z „Der Beamer“ (hängt an der Decke
+##           darüber)   G „Die Kaffeemaschine“ – jeder steht in einer Arena (zwei Gitter A)
 ## Sonst:    P Start   T Übungsscheibe
 ##
 ## Alles, was „steht“ (S F C f < > w T D _ |), kommt in die Zelle direkt über seiner Standfläche.
@@ -36,20 +37,40 @@ const CHAPTERS := [
 		{ "scene": "res://levels/turnhalle.tscn", "kind": "normal" },
 		{ "scene": "res://levels/physikraum.tscn", "kind": "normal" },
 	] },
+	# Kapitel 3–6: zunächst nur das Bosslevel, weitere Level folgen
+	{ "title": "Kapitel 3 · Mensa", "levels": [
+		{ "scene": "res://levels/mensa.tscn", "kind": "boss" },
+	] },
+	{ "title": "Kapitel 4 · Bibliothek", "levels": [
+		{ "scene": "res://levels/bibliothek.tscn", "kind": "boss" },
+	] },
+	{ "title": "Kapitel 5 · Computerraum", "levels": [
+		{ "scene": "res://levels/computerraum.tscn", "kind": "boss" },
+	] },
+	{ "title": "Kapitel 6 · Lehrertrakt", "levels": [
+		{ "scene": "res://levels/lehrertrakt.tscn", "kind": "boss" },
+	] },
 ]
 
-## Tutorial-Aufgaben je Level-ID: { at = Spalte, ab der sie erscheint, text, done = { type = ... }, opens_door }
+## Bonuslevel: werden mit der Sammel-Belohnung „10 Lehrer“ freigeschaltet (siehe rewards.gd).
+## Sie stehen als eigenes Kapitel hinter allen anderen.
+const BONUS := { "title": "Bonus · Sammel-Belohnung", "levels": [
+	{ "scene": "res://levels/lehrerzimmer.tscn", "kind": "bonus" },
+] }
+
+## Tutorial-Aufgaben je Level-ID: { at = Spalte, ab der sie erscheint, text, touch (Text am Handy, optional),
+##                                  done = { type = ... }, opens_door }
 ##   done.type: "col" (Spalte erreicht), "leaves" (Anzahl Blätter), "checkpoint", "defeat" (Gegnerart, "" = Übungsscheibe),
 ##              "timer" (Millisekunden), "goal"
 const TUTORIALS := {
 	"tutorial": [
-		{ "at": 0, "text": "Willkommen am ALX!\nLaufe mit {LAUFEN} nach rechts.", "done": { "type": "col", "col": 6 } },
-		{ "at": 5, "text": "Spring mit {SPRINGEN} über die Lücke.", "done": { "type": "col", "col": 12 } },
-		{ "at": 12, "text": "Halte {SPRINGEN} gedrückt:\nJe länger, desto höher springst du.", "done": { "type": "col", "col": 18 } },
+		{ "at": 0, "text": "Willkommen am ALX!\nLaufe mit {LAUFEN} nach rechts.", "touch": "Willkommen am ALX!\nSchieb den Stick links nach rechts.", "done": { "type": "col", "col": 6 } },
+		{ "at": 5, "text": "Spring mit {SPRINGEN} über die Lücke.", "touch": "Tipp auf den Sprung-Knopf\nund spring über die Lücke.", "done": { "type": "col", "col": 12 } },
+		{ "at": 12, "text": "Halte {SPRINGEN} gedrückt:\nJe länger, desto höher springst du.", "touch": "Halte den Sprung-Knopf gedrückt:\nJe länger, desto höher springst du.", "done": { "type": "col", "col": 18 } },
 		{ "at": 18, "text": "Sammle die goldenen Ginkgoblätter!", "done": { "type": "leaves", "count": 9 } },
 		{ "at": 27, "text": "Ein Setzling! Lauf hindurch:\nNach einem Fehlversuch geht es hier weiter.", "done": { "type": "checkpoint" } },
-		{ "at": 30, "text": "Hau die Übungsscheibe um: {HIEB}", "done": { "type": "defeat", "kind": "" }, "opens_door": true },
-		{ "at": 36, "text": "Eine Staubmaus!\nSpring drauf oder schlag mit {HIEB} zu.", "done": { "type": "defeat", "kind": "mouse" }, "opens_door": true },
+		{ "at": 30, "text": "Hau die Übungsscheibe um: {HIEB}", "touch": "Hau die Übungsscheibe um:\nTipp auf den Hieb-Knopf.", "done": { "type": "defeat", "kind": "" }, "opens_door": true },
+		{ "at": 36, "text": "Eine Staubmaus!\nSpring drauf oder schlag mit {HIEB} zu.", "touch": "Eine Staubmaus! Spring drauf\noder hau mit dem Hieb-Knopf zu.", "done": { "type": "defeat", "kind": "mouse" }, "opens_door": true },
 		{ "at": 46, "text": "Jeden neuen Gegner findest du\nim Gegner-Lexikon im Menü.", "done": { "type": "timer", "ms": 3500 } },
 		{ "at": 49, "text": "Blaue Turnmatten federn dich hoch!", "done": { "type": "col", "col": 58 } },
 		{ "at": 58, "text": "Bring deine Blätter zum großen Ginkgo!", "done": { "type": "goal" } },
@@ -63,9 +84,10 @@ static var list: Array[Dictionary] = []
 
 static func load_all() -> void:
 	list.clear()
-	for ci in CHAPTERS.size():
+	var chapters: Array = CHAPTERS + [BONUS]
+	for ci in chapters.size():
 		var slot := 0
-		for entry in CHAPTERS[ci]["levels"]:
+		for entry in chapters[ci]["levels"]:
 			if not ResourceLoader.exists(entry["scene"]):
 				push_warning("Level fehlt: " + entry["scene"])
 				continue
@@ -114,10 +136,12 @@ static func is_unlocked(i: int) -> bool:
 	var lv := list[i]
 	if lv["kind"] == "tutorial" or (lv["chapter"] == 1 and lv["slot"] == 1):
 		return true
+	if lv["kind"] == "bonus":
+		return Rewards.has("bonus_level")
 	if lv["kind"] == "challenge":
 		return chapter_medals(lv["chapter"]) >= lv["medals_needed"]
 	for j in range(i - 1, -1, -1):
-		if list[j]["kind"] != "challenge" and list[j]["kind"] != "tutorial":
+		if list[j]["kind"] not in ["challenge", "tutorial", "bonus"]:
 			return completed(j)
 	return true
 
@@ -125,7 +149,7 @@ static func is_unlocked(i: int) -> bool:
 ## Welches Level kommt nach i? Das nächste Pflichtlevel (Herausforderungen überspringt „Weiter“), sonst -1.
 static func next_index(i: int) -> int:
 	for j in range(i + 1, list.size()):
-		if list[j]["kind"] != "challenge":
+		if list[j]["kind"] not in ["challenge", "bonus"]:
 			return j
 	return -1
 
@@ -172,6 +196,8 @@ static func label(i: int) -> String:
 	var lv := list[i]
 	if lv["kind"] == "tutorial":
 		return "Tutorial"
+	if lv["kind"] == "bonus":
+		return "B-%d" % lv["slot"]
 	return "%d-%d" % [lv["chapter"], lv["slot"]]
 
 

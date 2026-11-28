@@ -17,7 +17,7 @@ func _ready() -> void:
 
 
 func play(sound: String, pitch := 1.0) -> void:
-	if Save.data.get("muted", false) or not _sounds.has(sound):
+	if Save.data.get("muted", false) or not _sounds.has(sound) or float(Save.data["settings"].get("sfx", 1.0)) <= 0.01:
 		return
 	var player := _players[0]
 	for p in _players:
@@ -26,6 +26,7 @@ func play(sound: String, pitch := 1.0) -> void:
 			break
 	player.stream = _sounds[sound]
 	player.pitch_scale = pitch
+	player.volume_db = linear_to_db(maxf(0.001, float(Save.data["settings"].get("sfx", 1.0))))
 	player.play()
 
 
@@ -37,6 +38,7 @@ func leaf(combo: int) -> void:
 func toggle_mute() -> bool:
 	Save.data["muted"] = not Save.data["muted"]
 	Save.persist()
+	Music.refresh_volume()
 	if not Save.data["muted"]:
 		play("click")
 	return Save.data["muted"]
@@ -80,6 +82,9 @@ func _build() -> void:
 		"win": _render(seq([523, 659, 784, 659, 784, 1047], 0.11)),
 		"over": _render(seq([392, 330, 262, 196], 0.16, "saw", 0.06)),
 		"click": _render([tone(700, 0.04, "square", 0.04)]),
+		"intro": _render(seq([392, 523, 659, 784], 0.16, "triangle", 0.06) + [tone(1047, 0.7, "triangle", 0.05, 0.0, 0.64)]),
+		"tick": _render([tone(1200, 0.03, "triangle", 0.03)]),
+		"pause": _render([tone(520, 0.06, "triangle", 0.06), tone(390, 0.08, "triangle", 0.05, 0.0, 0.06)]),
 		"magic": _render(seq([784, 988, 1175, 1568, 1976], 0.06, "triangle", 0.07)),
 	}
 

@@ -15,6 +15,7 @@ Art="*res://scripts/autoload/art.gd"
 Save="*res://scripts/autoload/save.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 Backend="*res://scripts/autoload/backend.gd"
+Music="*res://scripts/autoload/music.gd"
 Nav="*res://scripts/autoload/nav.gd"
 
 [display]
@@ -24,7 +25,7 @@ window/size/viewport_height=540
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
+window/stretch/aspect="keep_height"
 window/handheld/orientation=4
 
 [gui]
