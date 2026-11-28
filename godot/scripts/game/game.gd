@@ -32,7 +32,7 @@ var checkpoint_index := -1
 var attempts := 0
 ## Kampfarenen: { left, right (Gitter-Dicts), rect, floor, spawners (Array[Vector2]), boss, state, wave, spawned }
 var arenas: Array[Dictionary] = []
-var boss: Enemies.Copier
+var boss: Enemies.Boss
 
 var level: Dictionary
 var level_index := 0
@@ -344,8 +344,14 @@ func _build_objects() -> void:
 				"Y":
 					Enemies.make_sprite(self, "spawner", Vector2(x, ry * T + 9), 3.0, 5)
 					spawners.append(Vector2(x, ry * T + 30))
-				"X":
-					boss = Enemies.Copier.new(self, Vector2(x, floor_y))
+				"X", "U", "V", "Z", "G":
+					var bp := Vector2(x, floor_y)
+					match ch:
+						"X": boss = Enemies.Copier.new(self, bp)
+						"U": boss = Bosses.FoodMachine.new(self, bp)
+						"V": boss = Bosses.BookTower.new(self, bp)
+						"Z": boss = Bosses.Beamer.new(self, bp)
+						"G": boss = Bosses.CoffeeMachine.new(self, bp)
 					enemies.append(boss)
 	# Benachbarte Löcher gehören zu einem Bücherwurm
 	holes.sort_custom(func(a, b): return a["col"] < b["col"])
@@ -370,7 +376,9 @@ func _build_objects() -> void:
 			continue
 		var rect := Rect2(l["x"] + T / 2, l["floor"] - 9 * T, r["x"] - l["x"] - T, 9 * T)
 		var inside := spawners.filter(func(sp): return rect.has_point(sp))
-		var arena_boss: Enemies.Copier = boss if boss and rect.has_point(boss.base - Vector2(0, 10)) else null
+		var arena_boss: Enemies.Boss = boss if boss and rect.has_point(boss.base - Vector2(0, 10)) else null
+		if arena_boss:
+			arena_boss.arena = rect
 		arenas.append({ "left": l, "right": r, "rect": rect, "floor": l["floor"], "spawners": inside, "boss": arena_boss,
 			"state": "idle", "wave": 0, "spawned": [], "next_wave": 0.0 })
 		gi += 2
@@ -476,9 +484,9 @@ func _build_hud(c: Dictionary) -> void:
 		_hud.add_child(_boss_bar)
 		_boss_bar.visible = false
 		UI.rect(_boss_bar, Rect2(290, 76, 380, 40), pill, 2, Color("#ff5c8a"), 20)
-		UI.label(_boss_bar, "DER KOPIERER", Vector2(316, 90), 8, Color("#ff9fb0"), HORIZONTAL_ALIGNMENT_LEFT, 140)
-		UI.rect(_boss_bar, Rect2(430, 89, 222, 14), Color("#2a1022"), 0, Color.TRANSPARENT, 7)
-		_boss_fill = UI.rect(_boss_bar, Rect2(430, 89, 222, 14), Color("#ff5c8a"), 0, Color.TRANSPARENT, 7)
+		UI.label(_boss_bar, boss.title, Vector2(306, 90), 7, Color("#ff9fb0"), HORIZONTAL_ALIGNMENT_LEFT, 170)
+		UI.rect(_boss_bar, Rect2(482, 89, 172, 14), Color("#2a1022"), 0, Color.TRANSPARENT, 7)
+		_boss_fill = UI.rect(_boss_bar, Rect2(482, 89, 172, 14), Color("#ff5c8a"), 0, Color.TRANSPARENT, 7)
 	_refresh_hud()
 
 
@@ -954,8 +962,8 @@ func _update_arenas() -> void:
 					_start_arena(a)
 			"active":
 				if a["boss"]:
-					var b: Enemies.Copier = a["boss"]
-					_boss_fill.size.x = 222.0 * maxf(0, b.hp) / Enemies.Copier.MAX_HP
+					var b: Enemies.Boss = a["boss"]
+					_boss_fill.size.x = 172.0 * maxf(0, b.hp) / b.max_hp
 					if not b.alive:
 						_clear_arena(a)
 					continue
@@ -983,9 +991,10 @@ func _start_arena(a: Dictionary) -> void:
 	shake(200, 0.01)
 	Sfx.play("bonk")
 	if a["boss"]:
-		(a["boss"] as Enemies.Copier).wake(now)
+		var b: Enemies.Boss = a["boss"]
+		b.wake(now)
 		_boss_bar.visible = true
-		fx.text(player.position - Vector2(0, 80), "DER KOPIERER!", Color("#ff8a8a"))
+		fx.text(player.position - Vector2(0, 80), b.title + "!", Color("#ff8a8a"))
 	else:
 		fx.text(player.position - Vector2(0, 80), "ARENA!", Color("#ffcc33"))
 
@@ -1031,7 +1040,7 @@ func _reset_arenas() -> void:
 		_set_gate(a["left"], false)
 		_set_gate(a["right"], false)
 		if a["boss"]:
-			(a["boss"] as Enemies.Copier).reset()
+			(a["boss"] as Enemies.Boss).reset()
 			_boss_bar.visible = false
 
 

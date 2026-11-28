@@ -12,7 +12,8 @@ extends RefCounted
 ## Gegner:   m Staubmaus   e Papierflieger-Schwarm   w Wurmloch (benachbarte Löcher = ein Bücherwurm)
 ##           o Basketball  < > Laubbläser (bläst nach links/rechts)   N Magnet   f Bunsenbrenner
 ## Arena:    A Arena-Gitter (zwei auf gleicher Höhe bilden eine Arena)   Y Spawner (Staubmäuse in 3 Wellen)
-##           X Boss „Der Kopierer“ (steht in einer Arena)
+## Bosse:    X „Der Kopierer“   U „Der Essensautomat“   V „Der Bücherturm“   Z „Der Beamer“ (hängt an der Decke
+##           darüber)   G „Die Kaffeemaschine“ – jeder steht in einer Arena (zwei Gitter A)
 ## Sonst:    P Start   T Übungsscheibe
 ##
 ## Alles, was „steht“ (S F C f < > w T D _ |), kommt in die Zelle direkt über seiner Standfläche.
@@ -35,6 +36,19 @@ const CHAPTERS := [
 	{ "title": "Kapitel 2 · Sport & Naturwissenschaften", "levels": [
 		{ "scene": "res://levels/turnhalle.tscn", "kind": "normal" },
 		{ "scene": "res://levels/physikraum.tscn", "kind": "normal" },
+	] },
+	# Kapitel 3–6: zunächst nur das Bosslevel, weitere Level folgen
+	{ "title": "Kapitel 3 · Mensa", "levels": [
+		{ "scene": "res://levels/mensa.tscn", "kind": "boss" },
+	] },
+	{ "title": "Kapitel 4 · Bibliothek", "levels": [
+		{ "scene": "res://levels/bibliothek.tscn", "kind": "boss" },
+	] },
+	{ "title": "Kapitel 5 · Computerraum", "levels": [
+		{ "scene": "res://levels/computerraum.tscn", "kind": "boss" },
+	] },
+	{ "title": "Kapitel 6 · Lehrertrakt", "levels": [
+		{ "scene": "res://levels/lehrertrakt.tscn", "kind": "boss" },
 	] },
 ]
 

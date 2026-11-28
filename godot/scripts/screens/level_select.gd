@@ -24,7 +24,6 @@ const DIFF_INFO := {
 }
 const KIND_COLOR := { "tutorial": Color("#7ee08a"), "normal": Color("#ffcc33"), "challenge": Color("#b45cff"), "boss": Color("#ff5c8a") }
 const KIND_TEXT := { "tutorial": "TUTORIAL", "normal": "LEVEL", "challenge": "HERAUSFORDERUNG", "boss": "BOSS" }
-const COMING := ["Mensa", "Bibliothek", "Computerraum", "Lehrertrakt"]
 
 
 func _ready() -> void:
@@ -70,7 +69,6 @@ func _build_pages() -> void:
 			if lc == ci or (ci == 1 and lc == 0):
 				idx.append(i)
 		_pages.append({ "title": Levels.CHAPTERS[ci]["title"], "chapter": ci, "levels": idx })
-	_pages.append({ "title": "Bald: Kapitel 3–6", "chapter": -1, "levels": [] })
 
 
 func _build_difficulty(right: float) -> void:
@@ -105,16 +103,15 @@ func _show_page(p: int) -> void:
 	_page_root.add_child(holder)
 	var t := UI.label(holder, page["title"].to_upper(), Vector2(480, 108), 13, Color.WHITE)
 	UI.outline(t, 6)
-	if page["chapter"] < 0:
-		_coming(holder)
-	else:
-		var total := 0
-		for i in page["levels"]:
-			if Levels.list[i]["kind"] not in ["challenge", "tutorial"]:
-				total += 3
-		var m := UI.chip(holder, "icon-star", "%d/%d" % [Levels.chapter_medals(page["chapter"]), total], 480, 142, Color("#ffd23f"), 9)
-		m.position.x = 480 - m.size.x / 2
-		_nodes(holder, page["levels"])
+	var total := 0
+	for i in page["levels"]:
+		if Levels.list[i]["kind"] not in ["challenge", "tutorial"]:
+			total += 3
+	var m := UI.chip(holder, "icon-star", "%d/%d" % [Levels.chapter_medals(page["chapter"]), total], 480, 142, Color("#ffd23f"), 9)
+	m.position.x = 480 - m.size.x / 2
+	_nodes(holder, page["levels"])
+	if page["levels"].size() == 1:  # Kapitel 3–6 haben bisher nur ihr Bosslevel
+		UI.label(holder, "Weitere Level folgen", Vector2(480, 330), 7, UI.MUTED)
 	if dir != 0.0 and not Nav.args.has("shot"):
 		holder.position.x = 60 * dir
 		holder.modulate.a = 0.0
@@ -184,16 +181,6 @@ func _node(parent: Control, i: int, pos: Vector2) -> void:
 			Sfx.play("click")
 			_select(i))
 	_node_buttons[i] = b
-
-
-func _coming(parent: Control) -> void:
-	UI.label(parent, "Diese Kapitel sind in Arbeit.", Vector2(480, 140), 8, UI.MUTED)
-	for k in COMING.size():
-		var x := 480 + (k - 1.5) * 170
-		var p := UI.panel(parent, Rect2(x - 70, 180, 140, 120), Color.TRANSPARENT, Color(0.06, 0.07, 0.15, 0.7))
-		UI.image(p, "icon-lock", Vector2(70, 46), 3.0).modulate = UI.DIM
-		UI.label(p, "Kapitel %d" % (k + 3), Vector2(70, 76), 7, UI.DIM)
-		UI.label(p, COMING[k], Vector2(70, 94), 9, UI.MUTED)
 
 
 ## Info-Leiste unten zum ausgewählten Level

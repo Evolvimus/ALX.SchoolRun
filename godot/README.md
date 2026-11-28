@@ -48,6 +48,7 @@ Ohne Editor aus dem Terminal: `godot --path godot`
   - 1-4 Nachsitzen (Herausforderung, braucht 6 Medaillen aus Kapitel 1)
   - 1-5 **Boss: Der Kopierer**
 - **Kapitel 2 · Sport & Naturwissenschaften:** Turnhalle, Physikraum (noch die kurzen Level, werden später ausgebaut)
+- **Kapitel 3–6** mit je einem Bosslevel (weitere Level folgen): 3 Mensa – **Der Essensautomat**, 4 Bibliothek – **Der Bücherturm**, 5 Computerraum – **Der Beamer**, 6 Lehrertrakt – **Die Kaffeemaschine**. Jedes Kapitel hat einen eigenen Hintergrund.
 - **Schulplan** statt Levelauswahl: Kapitel als Wege, Medaillen und Hefte pro Station
 - **9 Gegner** inkl. Boss, mit Gegner-Lexikon (`scripts/game/enemies.gd`, Texte in `scripts/data/bestiary.gd`)
 - **Ginkgo-Thema**: goldene Blätter sammeln, Setzlinge als Checkpoints, grüne Blätter als Leben, Ginkgo wird am Ziel golden
@@ -73,6 +74,12 @@ Ohne Editor aus dem Terminal: `godot --path godot`
 - Steht der **Boss** (`X`) in einer Arena, startet der Bosskampf mit Lebensleiste oben. Die Gitter öffnen sich, wenn er besiegt ist.
 - **Der Kopierer:** wirft Papierblätter, schickt Papierwellen über den Boden (überspringen!) und überhitzt dann. Nur wenn der Deckel offen ist und es grell leuchtet, nimmt er Schaden: Lineal 1, Hammer 2, Draufspringen 2. Ab halber Energie ist er schneller und greift doppelt an.
 - Nach einem Fehlversuch wird die Arena zurückgesetzt (Gegner weg, Boss wieder voll).
+- **Neue Bosse** (Kachelzeichen in Klammern, Code in `scripts/game/bosses.gd`, Grundlage `Enemies.Boss`). Alle kündigen Angriffe an (Augen/Display blinken rot), sind nur in ihrer offenen Phase verwundbar und werden ab halber Energie schneller:
+  - **Der Essensautomat** (`U`, Kapitel 3): wirft Puddings, die einmal aufhüpfen und eine heiße Soßenpfütze hinterlassen, und lässt Tabletts über den Boden schlittern. Klemmt er („Bitte warten …“), geht die Ausgabeklappe auf.
+  - **Der Bücherturm** (`V`, Kapitel 4): wirft Bücher und stampft – dann fallen Bücher von der Decke, rote Schatten zeigen vorher, wo. Wackelt er und stürzt ein, ist er verwundbar.
+  - **Der Beamer** (`Z`, Kapitel 5): hängt an der Decke und schwebt über dir, fegt mit einem Lichtfleck über den Boden (drüberspringen) und lässt Pixelkäfer fallen. Überhitzt er, landet er zum Abkühlen.
+  - **Die Kaffeemaschine** (`G`, Kapitel 6): spuckt Kaffeetropfen, Dampfsäulen schießen aus blinkenden Bodenstellen (eine immer unter dir). Ist das Wasser leer, geht der Deckel auf.
+- Rote, blinkende Bodenstellen bedeuten bei allen Bossen: Gleich kommt dort etwas – weg da!
 
 ## Fähigkeiten-Wege (Sammelkarten lohnen sich)
 - **Kartonwände** (`B`): nur Herr Hammer zertrümmert sie. Dahinter liegen Geheimhefte.

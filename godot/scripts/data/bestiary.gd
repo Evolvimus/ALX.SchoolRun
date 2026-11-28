@@ -30,6 +30,21 @@ const LIST := [
 	{ "id": "burner", "name": "Bunsenbrenner", "where": "Physikraum", "icon": "burner", "defeatable": false,
 		"behavior": "Aus, dann eine kleine Zündflamme, dann eine hohe Stichflamme.",
 		"tip": "Sobald die Flamme ausgeht, vorbeilaufen." },
+	{ "id": "automat", "name": "Der Essensautomat", "where": "Boss · Kapitel 3", "icon": "automat", "defeatable": true,
+		"behavior": "Wirft Puddings, die einmal aufhüpfen und eine heiße Soßenpfütze hinterlassen, und lässt Tabletts über den Boden schlittern.",
+		"tip": "Tabletts überspringen, Pfützen meiden. Klemmt er („Bitte warten …“), geht die Klappe auf: zuschlagen!" },
+	{ "id": "tower", "name": "Der Bücherturm", "where": "Boss · Kapitel 4", "icon": "tower", "defeatable": true,
+		"behavior": "Wirft Bücher und stampft, dann fallen Bücher von der Decke. Rote Schatten am Boden zeigen, wo.",
+		"tip": "Raus aus den roten Schatten! Wenn er wackelt und einstürzt, ist er verwundbar." },
+	{ "id": "beamer", "name": "Der Beamer", "where": "Boss · Kapitel 5", "icon": "beamer", "defeatable": true,
+		"behavior": "Hängt an der Decke, fegt mit einem Lichtfleck über den Boden und lässt Pixelkäfer fallen. Überhitzt er, landet er zum Abkühlen.",
+		"tip": "Über den Lichtfleck springen. Gelandet ist er verwundbar – nur nicht drunter stehen, wenn er runterkommt!" },
+	{ "id": "bug", "name": "Pixelkäfer", "where": "Computerraum", "icon": "bug-0", "defeatable": true,
+		"behavior": "Fällt aus dem Beamer und krabbelt stur auf dich zu.",
+		"tip": "Ein Hieb oder Draufspringen genügt." },
+	{ "id": "coffee", "name": "Die Kaffeemaschine", "where": "Boss · Kapitel 6", "icon": "coffee", "defeatable": true,
+		"behavior": "Spuckt heiße Kaffeetropfen und lässt Dampfsäulen aus dem Boden schießen. Wo der Boden rot blinkt, kommt gleich Dampf.",
+		"tip": "Weg von den blinkenden Stellen. Ist das Wasser leer, geht der Deckel auf: zuschlagen!" },
 ]
 
 

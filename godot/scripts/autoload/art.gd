@@ -24,6 +24,8 @@ func _ready() -> void:
 	_bg_school()
 	_bg_gym()
 	_bg_lab()
+	_bosses()
+	_bg_chapters()
 
 
 func tex(key: String) -> Texture2D:
@@ -729,3 +731,221 @@ func _desk(x: int) -> void:
 
 func _bench(x: int) -> void:
 	px(x, 98, 40, 3, 0x8f5a2e); px(x + 2, 101, 2, 4, 0x555555); px(x + 36, 101, 2, 4, 0x555555)
+
+
+# ------------------------------------------------------------------ Bosse der Kapitel 3–6 (3-fach gezeigt)
+# Jeder Boss hat drei Bilder: normal, „-hot“ (holt zum Angriff aus) und „-open“ (verwundbar).
+
+func _bosses() -> void:
+	# --- Der Essensautomat (34x42): Glasfront mit Puddings, Display-Augen, Ausgabeklappe unten
+	var automat := func(open: bool, hot: bool) -> void:
+		px(1, 2, 32, 38, 0x2f6fbf); px(1, 2, 32, 1, 0x5b93d9); px(1, 2, 1, 38, 0x4a86cf); px(32, 2, 1, 38, 0x1d4a85)
+		px(0, 0, 34, 3, 0x22344f); px(3, 40, 5, 2, 0x22344f); px(26, 40, 5, 2, 0x22344f)        # Dach, Füße
+		px(3, 5, 20, 24, 0x0e1a2e); px(4, 6, 18, 22, 0xbfe6ff)                                   # Glasfront
+		for r in 3:
+			px(4, 12 + r * 7, 18, 1, 0x7d868b)                                                    # Fächer
+			for c in 4:
+				var x := 5 + c * 4
+				var y := 8 + r * 7
+				px(x, y, 3, 4, 0xf4f4f4 if (r + c) % 2 else 0xffe066); px(x, y, 3, 1, 0x8a4a12)    # Pudding / Joghurt
+		px(24, 5, 7, 6, 0x0e1a2e)                                                                # Display mit Augen
+		var eye := 0xff3b3b if hot else 0x5be05b
+		px(25, 7, 2, 2, eye); px(28, 7, 2, 2, eye)
+		px(25, 13, 6, 2, 0x22344f); px(27, 13, 2, 1, 0xffcc33)                                   # Münzschlitz
+		px(25, 17, 1, 1, 0xff3b3b); px(27, 17, 1, 1, 0xffd23f); px(29, 17, 1, 1, 0x5be05b)       # Tasten
+		px(4, 31, 26, 7, 0x0e1a2e)                                                               # Ausgabe
+		if open:
+			px(4, 29, 26, 3, 0x9aa3a8); px(4, 29, 26, 1, 0xd9dde2)                               # Klappe hoch
+			px(5, 32, 24, 5, 0xfff0a0); px(7, 33, 20, 3, 0xffffff)                               # Inneres leuchtet
+			px(25, 7, 2, 1, 0x222222); px(28, 8, 2, 1, 0x222222)                                 # benommen
+		else:
+			px(5, 32, 24, 5, 0x9aa3a8); px(5, 32, 24, 1, 0xd9dde2); px(14, 35, 6, 1, 0x555b66)    # Klappe zu
+		if hot:
+			px(3, 3, 28, 1, 0xff7b7b)
+	_gen("automat", 34, 42, func(): automat.call(false, false))
+	_gen("automat-hot", 34, 42, func(): automat.call(false, true))
+	_gen("automat-open", 34, 42, func(): automat.call(true, false))
+	_gen("pudding", 7, 7, func():
+		px(1, 2, 5, 5, 0xffe066); px(0, 2, 7, 1, 0xf4f4f4); px(1, 1, 5, 2, 0x8a4a12); px(2, 0, 3, 1, 0xb5651d); px(1, 6, 5, 1, 0xd9b44a))
+	_gen("tray", 16, 4, func():
+		px(0, 1, 16, 3, 0xd23b3b); px(1, 0, 14, 1, 0xff7b7b); px(0, 3, 16, 1, 0x8a1f1f); px(3, 0, 3, 1, 0xf4f4f4); px(9, 0, 4, 1, 0xffe066))
+	_gen("puddle", 20, 4, func():
+		px(2, 1, 16, 3, 0xe0b040); px(0, 2, 20, 2, 0xe0b040); px(4, 1, 5, 1, 0xfff0a0); px(13, 2, 3, 1, 0xfff0a0); px(1, 3, 18, 1, 0xa87a20))
+
+	# --- Der Bücherturm (26x56): Bücherstapel mit Augen. Offen = eingestürzt (verwundbar)
+	var book_cols := [0xd23b3b, 0x3d6fb6, 0x4fa36b, 0xe0a23b, 0x8a4ab8, 0x2f8f8f, 0xc94a7a]
+	var tower := func(open: bool, hot: bool) -> void:
+		if open:
+			for i in 5:  # niedriger, schiefer Haufen
+				var w := 22 - (i % 2) * 4
+				var x := 2 + (i % 3) * 2
+				var y := 50 - i * 5
+				px(x, y, w, 5, book_cols[i % 7]); px(x, y, w, 1, 0xf4f4f4); px(x + w - 2, y, 2, 5, 0xf4f4f4)
+			px(1, 52, 7, 4, book_cols[5]); px(17, 53, 9, 3, book_cols[6])
+			px(8, 30, 3, 3, 0xffffff); px(15, 30, 3, 3, 0xffffff); px(9, 31, 1, 1, 0x222222); px(16, 31, 1, 1, 0x222222)
+			px(10, 35, 6, 1, 0x222222)
+			for k in 3:
+				px(6 + k * 6, 22 - (k % 2) * 2, 2, 2, 0xffe066)                                  # Sternchen
+			return
+		for i in 11:
+			var w := 24 - (i % 3) * 2
+			var x := 1 + (i % 3)
+			var y := 51 - i * 5
+			px(x, y, w, 5, book_cols[i % 7]); px(x, y, w, 1, 0xf4f4f4); px(x + w - 3, y + 1, 2, 3, 0xf4f4f4); px(x + 2, y + 2, 4, 1, 0xffe066)
+		px(3, 0, 20, 2, 0x5a3a22)
+		var eye := 0xff3b3b if hot else 0x222222
+		px(6, 12, 5, 4, 0xffffff); px(15, 12, 5, 4, 0xffffff); px(8, 13, 2, 2, eye); px(17, 13, 2, 2, eye)
+		px(6, 10, 5, 1, 0x222222); px(15, 10, 5, 1, 0x222222)                                     # böse Brauen
+		px(9, 19, 8, 2, 0x222222); px(10, 19, 2, 1, 0xffffff); px(14, 19, 2, 1, 0xffffff)         # Mund
+	_gen("tower", 26, 56, func(): tower.call(false, false))
+	_gen("tower-hot", 26, 56, func(): tower.call(false, true))
+	_gen("tower-open", 26, 56, func(): tower.call(true, false))
+	_gen("book", 9, 7, func():
+		px(0, 0, 9, 7, 0x8a4ab8); px(0, 0, 9, 1, 0xb58cf0); px(7, 1, 2, 5, 0xf4f4f4); px(2, 3, 4, 1, 0xffe066))
+	_gen("bigbook", 13, 9, func():
+		px(0, 0, 13, 9, 0x3d6fb6); px(0, 0, 13, 1, 0x7aa6e0); px(11, 1, 2, 7, 0xf4f4f4); px(2, 3, 6, 2, 0xffe066); px(0, 8, 13, 1, 0x22344f))
+
+	# --- Der Beamer (32x22): hängt an der Decke. Offen = gelandet, Lüfter frei (verwundbar)
+	var beamer := func(open: bool, hot: bool) -> void:
+		px(13, 0, 6, 3, 0x555b66)                                                                  # Halterung
+		px(1, 3, 30, 15, 0xd9dde2); px(1, 3, 30, 1, 0xf4f6f8); px(1, 17, 30, 1, 0x9aa3a8); px(30, 3, 1, 15, 0x9aa3a8)
+		px(3, 18, 4, 3, 0x2f3640); px(25, 18, 4, 3, 0x2f3640)                                    # Füße
+		circle(9.5, 10.5, 6.0, 0x2f3640); circle(9.5, 10.5, 4.5, 0xff3b3b if hot else 0x5bc0eb)   # Linse
+		circle(8.5, 9.5, 1.5, 0xffffff)
+		var eye := 0xff3b3b if hot else 0x2a2a3a
+		px(19, 7, 3, 2, eye); px(25, 7, 3, 2, eye); px(19, 6, 3, 1, 0x555b66); px(25, 6, 3, 1, 0x555b66)
+		if open:
+			px(17, 10, 12, 6, 0x2f3640)                                                            # Lüfter offen, glüht
+			for k in 3:
+				px(18 + k * 4, 11, 3, 4, 0xffd23f if k % 2 == 0 else 0xfff0a0)
+			px(19, 7, 3, 1, 0x222222); px(25, 8, 3, 1, 0x222222)
+		else:
+			for k in 4:
+				px(18 + k * 3, 11, 2, 5, 0x9aa3a8)                                                 # Lüftungsschlitze
+	_gen("beamer", 32, 22, func(): beamer.call(false, false))
+	_gen("beamer-hot", 32, 22, func(): beamer.call(false, true))
+	_gen("beamer-open", 32, 22, func(): beamer.call(true, false))
+	_gen("beamspot", 18, 8, func():
+		for y in 8:
+			var w := 18 - absi(y - 4) * 3
+			px((18 - w) / 2, y, w, 1, 0xfff6b0 if absi(y - 4) < 2 else 0xffd23f))
+	var bug := func(f: int) -> void:
+		sprite([".g....g.", "..gggg..", ".gwggwg.", "gggggggg", ".gggggg.", "g.g..g.g" if f == 0 else ".g.gg.g."], { "g": 0x3ddc84, "w": 0x0e1a2e })
+	_gen("bug-0", 8, 6, func(): bug.call(0))
+	_gen("bug-1", 8, 6, func(): bug.call(1))
+
+	# --- Die Kaffeemaschine (30x40): Wassertank oben, Display-Augen, Kanne. Offen = Deckel auf (verwundbar)
+	var coffee := func(open: bool, hot: bool) -> void:
+		px(2, 10, 26, 28, 0x2b2b33); px(2, 10, 26, 1, 0x4a4a55); px(27, 10, 1, 28, 0x15151a)
+		px(1, 37, 28, 3, 0x15151a)                                                                # Sockel
+		px(4, 2, 16, 9, 0x3a4a5a if open else 0x8fd3ff); px(4, 2, 16, 1, 0xcfefff)                # Wassertank
+		if open:
+			px(4, 0, 2, 2, 0x15151a); px(1, 0, 4, 1, 0x15151a)                                     # Deckel aufgeklappt
+			px(5, 4, 14, 6, 0xfff0a0); px(7, 5, 10, 4, 0xffffff)                                   # leer, glüht innen
+		else:
+			px(5, 5, 14, 5, 0x5bb0e6); px(3, 0, 18, 2, 0x15151a)                                   # Wasser, Deckel zu
+		px(21, 13, 6, 6, 0x0e1a2e)                                                                 # Display
+		var eye := 0xff3b3b if hot else 0xffd23f
+		px(22, 15, 2, 2, eye); px(25, 15, 2, 2, eye)
+		px(8, 16, 10, 3, 0x555b66); px(11, 19, 4, 3, 0x777f88)                                   # Brühkopf, Auslauf
+		px(7, 25, 14, 11, 0xcfe6f2); px(8, 26, 12, 9, 0x6b3a1a); px(8, 26, 12, 2, 0x8a5a2b)        # Kanne mit Kaffee
+		px(20, 27, 2, 6, 0xcfe6f2)
+		px(22, 22, 4, 2, 0xd23b3b if hot else 0x5be05b)                                            # Knopf
+	_gen("coffee", 30, 40, func(): coffee.call(false, false))
+	_gen("coffee-hot", 30, 40, func(): coffee.call(false, true))
+	_gen("coffee-open", 30, 40, func(): coffee.call(true, false))
+	_gen("drop", 5, 6, func():
+		px(2, 0, 1, 1, 0x6b3a1a); px(1, 1, 3, 2, 0x6b3a1a); px(0, 3, 5, 2, 0x6b3a1a); px(1, 5, 3, 1, 0x4a2410); px(1, 2, 1, 2, 0xb07a4a))
+	_gen("steam", 16, 60, func():
+		for k in 9:
+			var y := 56 - k * 7
+			var r := 4.0 + (k % 3)
+			var x := 8.0 + sin(k * 1.7) * 2.0
+			circle(x, y, r, 0xffffff, 0.85); circle(x - 1, y - 1, r - 1.5, 0xf4f6ff, 0.95))
+
+
+# ------------------------------------------------------------------ Hintergründe der Kapitel 3–6 (640x135)
+
+func _bg_chapters() -> void:
+	# Mensa: Fliesen, Essensausgabe, Speiseplan, Tische
+	_gen("bg-mensa", 640, 135, func():
+		px(0, 0, 640, 135, 0xf1ead8)
+		px(0, 0, 640, 12, 0xc9c0a8); px(0, 11, 640, 1, 0x8f866c)
+		for x in range(0, 640, 12):
+			for y in range(14, 105, 12):
+				px(x, y, 11, 11, 0xe6dcc2 if (x / 12 + y / 12) % 2 else 0xefe6cf)
+		px(0, 105, 640, 30, 0xd96c4a); px(0, 105, 640, 2, 0xa84a30)
+		for x in [60, 260, 460]:
+			px(x, 12, 60, 3, 0xffffff)
+		px(30, 60, 220, 45, 0x9aa3a8); px(30, 60, 220, 3, 0xd9dde2); px(30, 70, 220, 2, 0x7d868b)  # Ausgabetheke
+		var food := [0xffe066, 0xd96c4a, 0x7bd389, 0xf4f4f4, 0x8a5a2b, 0xff9bd5]
+		for i in 6:
+			px(40 + i * 34, 64, 26, 6, 0xcfe6f2); px(42 + i * 34, 65, 22, 3, food[i])
+		px(60, 22, 90, 30, 0x2f3640); px(62, 24, 86, 26, 0x23463a)                                # Speiseplan
+		write("MO", 66, 28, 0xf4f4f4); write("PASTA", 82, 28, 0xffe66d); write("FR", 66, 38, 0xf4f4f4); write("FISCH", 82, 38, 0xf4f4f4)
+		for wx in [300, 380]:
+			px(wx, 24, 60, 50, 0xf4f4f4); px(wx + 3, 27, 54, 44, 0x8fd3ff); px(wx + 29, 27, 2, 44, 0xf4f4f4)
+		for tx in [300, 400, 500, 580]:
+			px(tx, 92, 50, 3, 0xb5763f); px(tx + 4, 95, 2, 10, 0x555555); px(tx + 44, 95, 2, 10, 0x555555)
+			px(tx + 10, 89, 8, 3, 0xffffff); px(tx + 30, 89, 8, 3, 0xffffff)
+		px(470, 26, 40, 40, 0xd23b3b); write("ABI", 478, 34, 0xffffff); write("26", 481, 46, 0xffcc33))
+	# Bibliothek: Regalwände, Leselampen
+	_gen("bg-library", 640, 135, func():
+		px(0, 0, 640, 135, 0x5a3a22)
+		px(0, 0, 640, 10, 0x3a2414)
+		var cols := [0xd23b3b, 0x3d6fb6, 0x4fa36b, 0xe0a23b, 0x8a4ab8, 0x2f8f8f, 0xc94a7a, 0xf4f4f4]
+		for sx in range(0, 640, 110):
+			px(sx + 6, 14, 96, 91, 0x3a2414)
+			for row in 5:
+				var y := 18 + row * 18
+				px(sx + 6, y + 14, 96, 3, 0x8f5a2e)
+				var x := sx + 9
+				var k := (sx / 110) * 7 + row * 3
+				while x < sx + 98:
+					var w := 3 + (k % 3)
+					var h := 10 + (k % 4)
+					px(x, y + 14 - h, w, h, cols[k % cols.size()]); px(x, y + 14 - h, w, 1, 0xffffff)
+					x += w + 1
+					k += 1
+		px(0, 105, 640, 30, 0x8f2f2f); px(0, 105, 640, 2, 0x5a1a1a)
+		for lx in [100, 320, 540]:
+			px(lx, 60, 2, 45, 0x2a2a2a); px(lx - 8, 56, 18, 5, 0x2f7a3a); px(lx - 6, 61, 14, 2, 0xfff0a0))
+	# Computerraum: Tische mit Monitoren, Whiteboard, Serverschrank
+	_gen("bg-computer", 640, 135, func():
+		px(0, 0, 640, 135, 0xdde3ea)
+		px(0, 0, 640, 14, 0xaab4be); px(0, 13, 640, 1, 0x7d868b)
+		for x in range(20, 640, 120):
+			px(x, 14, 60, 2, 0xffffff)
+		px(0, 105, 640, 30, 0x5a6878); px(0, 105, 640, 2, 0x3a4552)
+		px(30, 26, 150, 52, 0xf4f4f4); px(30, 26, 150, 2, 0x9aa3a8)                                # Whiteboard
+		write("IF X=1", 38, 34, 0x3d6fb6); write("HELLO", 38, 46, 0xd23b3b); write("10101", 38, 58, 0x2f7a3a)
+		px(200, 22, 30, 83, 0x2f3640)                                                               # Serverschrank
+		for i in 8:
+			px(203, 26 + i * 9, 24, 6, 0x15151a); px(205, 28 + i * 9, 2, 2, 0x5be05b if i % 3 else 0xffd23f)
+		for dx in range(260, 640, 70):
+			px(dx, 88, 60, 3, 0xb5763f); px(dx + 4, 91, 2, 14, 0x555555); px(dx + 54, 91, 2, 14, 0x555555)
+			px(dx + 14, 66, 30, 20, 0x2f3640); px(dx + 16, 68, 26, 15, 0x3d8fd6); px(dx + 27, 86, 4, 2, 0x2f3640)
+			px(dx + 18, 71, 10, 1, 0xffffff); px(dx + 18, 75, 16, 1, 0xbfe6ff)
+			px(dx + 46, 84, 8, 4, 0xd9dde2))
+	# Lehrertrakt: Lehrerzimmer mit Postfächern, Pinnwand und Kaffeeecke
+	_gen("bg-teachers", 640, 135, func():
+		px(0, 0, 640, 135, 0xe4ddd0)
+		px(0, 0, 640, 10, 0xbfb59a); px(0, 9, 640, 1, 0x8f866c)
+		px(0, 105, 640, 30, 0x6b5a8a); px(0, 105, 640, 2, 0x4a3d66)
+		for x in [50, 250, 450]:
+			px(x, 10, 60, 3, 0xffffff)
+		px(20, 30, 120, 75, 0xa8703f)                                                               # Postfächer
+		for r in 5:
+			for c in 6:
+				px(23 + c * 19, 33 + r * 14, 17, 12, 0x6b4426); px(25 + c * 19, 41 + r * 14, 12, 3, 0xf4f4f4 if (r + c) % 3 else 0xffe066)
+		px(160, 30, 70, 46, 0x8a5a2b); px(162, 32, 66, 42, 0xc9975b)                                # Pinnwand
+		for n in [[166, 36, 0xffffff], [182, 35, 0xffe66d], [200, 38, 0xff9bd5], [168, 54, 0x9be7ff], [190, 55, 0xffffff], [210, 52, 0xb5f5a0]]:
+			px(n[0], n[1], 13, 13, n[2]); px(n[0] + 6, n[1], 1, 1, 0xd23b3b)
+		px(250, 24, 60, 50, 0xf4f4f4); px(253, 27, 54, 44, 0x8fd3ff); px(279, 27, 2, 44, 0xf4f4f4)
+		px(330, 80, 120, 25, 0x8f5a2e); px(330, 80, 120, 2, 0xb5763f)                               # Kaffeeecke
+		var cups := [0xffffff, 0xd23b3b, 0x3d6fb6, 0xffe066, 0x4fa36b]
+		for i in 5:
+			px(340 + i * 14, 72, 8, 8, cups[i]); px(348 + i * 14, 74, 2, 4, 0xffffff)
+		px(470, 50, 60, 55, 0x9aa3a8); px(473, 53, 54, 49, 0xcfd6dc); px(520, 75, 3, 6, 0x555b66)  # Schrank
+		px(560, 70, 30, 35, 0x8a5a2b); blob(575, 58, 14, 0x4fa36b); blob(570, 50, 9, 0x6fc36b)    # Pflanze
+		px(600, 30, 30, 20, 0x2a7a3a); write("PSST", 607, 37, 0xffffff))
